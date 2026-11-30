@@ -42,7 +42,7 @@ PanelWindow {
     implicitHeight: 760
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: dock.restHeight + dock.margin + 6
+    exclusiveZone: screensaver ? 0 : dock.restHeight + dock.margin + 6
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "quickshell-dock"
     WlrLayershell.keyboardFocus: dock.mode === "open" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -53,6 +53,34 @@ PanelWindow {
     readonly property bool lent: !!dock.screen && ShellState.spotlightScreen === dock.screen.name
     onLentChanged: if (lent) dock.setMode("rest")
 
+    // The screensaver is a pinned fullscreen window, which does not cover
+    // layer-shell surfaces, so the dock has to step out of the way itself.
+    // Hyprland's live toplevel list reports that window as a normal Alacritty,
+    // so the class is read from hyprctl.
+    property bool screensaver: false
+    Process {
+        id: coverQuery
+        // The cover file is created before Alacritty opens, so the dock can
+        // release its reserved strip and the screensaver can use the full monitor.
+        command: ["sh", "-c", "hyprctl clients -j | python3 -c 'import json,os,sys,time\ncs=json.load(sys.stdin)\nalive=any(c.get(\"class\")==\"org.changteezy.screensaver\" and c.get(\"mapped\") is not False for c in cs)\ncover=os.environ.get(\"XDG_RUNTIME_DIR\",\"/tmp\")+\"/changteezy-screensaver/cover\"\ntry:\n    fresh=time.time()-os.path.getmtime(cover)<3\nexcept OSError:\n    fresh=False\nprint(1 if alive or fresh else 0)'"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const on = text.trim() === "1"
+                if (dock.screensaver !== on) dock.screensaver = on
+            }
+        }
+    }
+    function refreshCover() {
+        if (!coverQuery.running) coverQuery.running = true
+    }
+    onScreensaverChanged: if (screensaver) setMode("rest")
+    Connections {
+        target: Hyprland
+        function onRawEvent() { dock.refreshCover() }
+    }
+    Timer { interval: 150; running: true; repeat: true; onTriggered: dock.refreshCover() }
+    visible: !screensaver
+
     function publishGeometry() {
         if (!dock.screen) return
         ShellState.setDockCapsule(dock.screen.name, {
@@ -61,7 +89,10 @@ PanelWindow {
         })
     }
     onRestWChanged: publishGeometry()
-    Component.onCompleted: publishGeometry()
+    Component.onCompleted: {
+        publishGeometry()
+        refreshCover()
+    }
 
     readonly property int margin: 14
     readonly property int restHeight: 48

@@ -64,13 +64,9 @@ def write(path, comment, body):
 
 
 def window_borders(pal, roles):
-    """Hyprland border colours as rrggbbaa. Chrome-edge themes light the
-    window edge themselves, so the border steps back to a faint neutral
-    hairline; other themes keep the accent border."""
-    if pal.get("chromeEdges"):
-        ink = roles["onSurface"].lstrip("#")
-        return ink + "1c", ink + "0c"
-    return roles["primary"].lstrip("#") + "ee", roles["surfaceVariant"].lstrip("#") + "aa"
+    """Hyprland border colours as rrggbbaa. The focused window keeps a
+    visible accent ring; unfocused windows stay on a dim outline."""
+    return roles["primary"].lstrip("#") + "ee", roles["outline"].lstrip("#") + "88"
 
 
 def hypr(pal, roles):

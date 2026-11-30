@@ -39,4 +39,5 @@ rm -f \
     "$runtime_dir/timer.pid" \
     "$runtime_dir/started-at" \
     "$runtime_dir/art.txt" \
-    "$runtime_dir/persist"
+    "$runtime_dir/persist" \
+    "$runtime_dir/cover"

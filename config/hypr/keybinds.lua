@@ -48,6 +48,18 @@ end
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
+-- Super+Shift + or - grows or shrinks the focused window. A positive delta
+-- pulls the edge inward, so grow uses a negative step. Repeats while held.
+local function resizeActive(step)
+    return hl.dsp.window.resize({ x = step, y = step, relative = true })
+end
+hl.bind(mainMod .. " + SHIFT + Plus",       resizeActive(-40), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + equal",      resizeActive(-40), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + Minus",      resizeActive(40), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + underscore", resizeActive(40), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + code:86",    resizeActive(-40), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + code:82",    resizeActive(40), { repeating = true })
+
 -- Zoom
 local function zoomfunction(value)
     local zoomvalue = hl.get_config("cursor:zoom_factor")
@@ -76,7 +88,28 @@ hl.bind(mainMod .. " + E",          hl.dsp.exec_cmd(launchPrefix .. FILE_MANAGER
 hl.bind(mainMod .. " + T",          hl.dsp.exec_cmd(launchPrefix .. EDITOR))
 hl.bind(mainMod .. " + C",          hl.dsp.exec_cmd(launchPrefix .. CALCULATOR))
 hl.bind("XF86Calculator",           hl.dsp.exec_cmd(launchPrefix .. CALCULATOR))
-hl.bind(mainMod .. " + W",          hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/brave-browser.sh"))
+-- Focus Brave if a window exists, otherwise launch it. A focus request made
+-- directly inside this handler is dropped, so it is deferred by one tick.
+hl.bind(mainMod .. " + W", function()
+    local windows = hl.get_windows({ class = "brave-browser" }) or {}
+    local best, bestId = nil, nil
+    for _, window in pairs(windows) do
+        if window.class == "brave-browser" and window.address then
+            local id = window.focus_history_id or 9999
+            if not best or id < bestId then
+                best, bestId = window, id
+            end
+        end
+    end
+    if best then
+        local address = best.address
+        hl.timer(function()
+            hl.dispatch(hl.dsp.focus({ window = "address:" .. address }))
+        end, { timeout = 50, type = "oneshot" })
+        return
+    end
+    hl.exec_cmd(launchPrefix .. "brave")
+end)
 hl.bind("CONTROL + SHIFT + Escape", hl.dsp.exec_cmd(launchPrefix .. TERMINAL .. " -e btop"))
 hl.bind(mainMod .. " + Z",          hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/opacity.sh"))
 hl.bind(mainMod .. " + X",          hl.dsp.exec_cmd(launchPrefix .. "pavucontrol"))
