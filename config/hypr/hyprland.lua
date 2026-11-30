@@ -67,20 +67,21 @@ hl.gesture({ fingers = 3, direction = "left",       action = "float" })
 -- written through by the shell as modules/theme_colors.lua.
 
 local m3 = require("modules.m3colors")
-local active_border_color = { colors = { "rgba(" .. (m3.border_active or (m3.primary .. "ee")) .. ")" } }
-local inactive_border_color = "rgba(" .. (m3.border_inactive or (m3.surface_variant .. "aa")) .. ")"
+-- Accent ring on the focused window, muted ring on the rest.
+local active_border_color = { colors = { "rgba(" .. m3.primary .. "ee)" } }
+local inactive_border_color = "rgba(" .. (m3.outline or m3.surface_variant) .. "88)"
 
 hl.config({
     general = {
         gaps_in = 3,
         gaps_out = 6,
-        border_size = 1,
+        border_size = 2,
         col = {
             active_border = active_border_color,
             inactive_border = inactive_border_color,
         },
         extend_border_grab_area = 8,
-        resize_on_border = false,
+        resize_on_border = true,
         hover_icon_on_border = true,
         allow_tearing = false,
         layout = "dwindle",
@@ -191,7 +192,8 @@ hl.config({
     general = {
         gaps_in = 3,
         gaps_out = 6,
-        border_size = 1,
+        border_size = 2,
+        resize_on_border = true,
         col = {
             active_border = active_border_color,
             inactive_border = inactive_border_color,

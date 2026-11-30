@@ -103,7 +103,7 @@ cleanup() {
         kill "$timer_pid" 2>/dev/null || true
     fi
 
-    rm -f "$runtime_dir/runner.pid" "$runtime_dir/timer.pid"
+    rm -f "$runtime_dir/runner.pid" "$runtime_dir/timer.pid" "$runtime_dir/cover"
     show_cursor
 }
 
