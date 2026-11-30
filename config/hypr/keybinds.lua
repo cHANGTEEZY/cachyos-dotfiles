@@ -80,7 +80,11 @@ hl.bind(mainMod .. " + W",          hl.dsp.exec_cmd(home .. "/.config/hypr/scrip
 hl.bind("CONTROL + SHIFT + Escape", hl.dsp.exec_cmd(launchPrefix .. TERMINAL .. " -e btop"))
 hl.bind(mainMod .. " + Z",          hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/opacity.sh"))
 hl.bind(mainMod .. " + X",          hl.dsp.exec_cmd(launchPrefix .. "pavucontrol"))
-hl.bind(mainMod .. " + Space",      hl.dsp.exec_cmd(commandSpace))
+hl.bind(mainMod .. " + Space",      hl.dsp.exec_cmd("qs -c liquid-glass ipc call launcher toggle"))
+hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd(commandSpace))
+hl.bind(mainMod .. " + I",          hl.dsp.exec_cmd("qs --no-duplicate -p " .. home .. "/.config/quickshell/liquid-glass/ControlCenter.qml"))
+hl.bind(mainMod .. " + R",          hl.dsp.exec_cmd(home .. "/.local/bin/record_window.sh"))
+hl.bind(mainMod .. " + SHIFT + R",  hl.dsp.exec_cmd(home .. "/.local/bin/record_screen.sh"))
 hl.bind(mainMod .. " + CONTROL + ALT + D", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/clockpanel.sh"))
 hl.bind(mainMod .. " + CONTROL + I", hl.dsp.exec_cmd(home .. "/.config/quickshell/indicators/toggle.sh awake"))
 hl.bind(mainMod .. " + CONTROL + ALT + comma", hl.dsp.exec_cmd(home .. "/.config/quickshell/indicators/toggle.sh dnd"))
@@ -95,7 +99,7 @@ hl.bind(mainMod .. " + ALT + C",    hl.dsp.exec_cmd(wlogoutCmd))
 ---------------------------
 
 -- Audio
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 2.0 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
 hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
 hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true })

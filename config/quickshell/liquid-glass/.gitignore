@@ -1,0 +1,8 @@
+# Per-user state the shell writes at runtime. Every file falls back to
+# built-in defaults when missing, so a fresh clone starts clean.
+theme.json
+barconfig.json
+launcher.json
+nightlight.json
+notifications.json
+__pycache__/

@@ -1,0 +1,74 @@
+# ─────────────────────────────────────────────────────────────
+# Gruvbox Material — matches waybar/colors/gruvbox-material.css
+# warm, understated, no neon
+# ─────────────────────────────────────────────────────────────
+
+# dir  branch status  >>
+format = """
+$directory\
+$git_branch\
+$git_status\
+$character"""
+
+right_format = """$cmd_duration"""
+
+add_newline = true
+
+
+# ── Directory: yellow ─────────────────────────────────────────
+[directory]
+style            = "bold fg:#d8a657"
+read_only        = " "
+read_only_style  = "fg:#ea6962"
+truncation_length   = 2
+truncation_symbol   = "…/"
+truncate_to_repo    = true
+
+
+# ── Character: orange >> / red on error ───────────────────────
+# (mirrors waybar's orange prompt accent)
+[character]
+success_symbol = "[>>](bold fg:#e78a4e)"
+error_symbol   = "[>>](bold fg:#ea6962)"
+vicmd_symbol   = "[<<](bold fg:#7daea3)"
+
+
+# ── Git branch: aqua ──────────────────────────────────────────
+[git_branch]
+symbol = " "
+style  = "bold fg:#89b482"
+format = "[ $symbol$branch]($style) "
+
+
+# ── Git status: blue, compact ─────────────────────────────────
+[git_status]
+style       = "fg:#7daea3"
+format      = "([$all_status$ahead_behind]($style) )"
+conflicted  = "!"
+ahead       = "⇡$count"
+behind      = "⇣$count"
+diverged    = "⇕"
+modified    = "~$count"
+staged      = "+$count"
+untracked   = "?$count"
+stashed     = ""
+renamed     = ""
+deleted     = ""
+
+
+# ── Command duration: grey, right side ───────────────────────
+[cmd_duration]
+style      = "fg:#7c6f64"
+format     = "[ $duration]($style)"
+min_time   = 2000
+
+
+# ── Off by default ────────────────────────────────────────────
+[aws]
+disabled = true
+
+[gcloud]
+disabled = true
+
+[package]
+disabled = true
