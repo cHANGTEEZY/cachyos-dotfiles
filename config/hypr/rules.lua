@@ -8,6 +8,14 @@ hl.layer_rule({
     ignore_alpha = 0.15,
 })
 
+-- Liquid glass panels: blur the wallpaper and windows behind them.
+hl.layer_rule({
+    name = "quickshell-glass",
+    match = { namespace = "^quickshell-(bar|dock|shade|launcher|notification-popup|osd)$" },
+    blur = true,
+    ignore_alpha = 0.2,
+})
+
 -- Keep the workspace switcher above waybar. It hides itself in fullscreen.
 hl.layer_rule({
     name = "workspace-switcher-above-bar",
@@ -36,11 +44,21 @@ hl.layer_rule({
     order = 25,
 })
 
+-- misc:vrr is 3, so adaptive sync turns on only for fullscreen video or
+-- game content. Brave tags YouTube and F11 as video, and that VRR toggle
+-- is the short blink. Keep browsers as normal content; real games still
+-- get VRR when they ask for it.
+hl.window_rule({
+    name = "browser-no-vrr-toggle",
+    match = { class = "^(brave-browser|chromium|google-chrome|firefox|zen|zen-browser)$" },
+    content = "none",
+})
+
 -- Omarchy keeps normal windows solid. Fullscreen stays opaque.
 hl.window_rule({
     name = "solid-windows",
     match = { class = ".*" },
-    opacity = "1.0 override 1.0 override 1.0 override",
+    opacity = "1.0 override",
     opaque = true,
     no_blur = true,
     force_rgbx = false,

@@ -1,0 +1,62 @@
+# Editorial Mono prompt. Two lines: where you are, then a bare `$`.
+#   ~/projects/shell  main +2 ~5                         4s
+#   $
+# Colours are the terminal's own ANSI slots (set by the theme's kitty
+# palette), so the prompt follows light and dark mode with the terminal.
+format = """
+$directory\
+$git_branch\
+$git_status\
+$line_break\
+$character"""
+right_format = """$cmd_duration"""
+add_newline = true
+
+# Parent path dim, current folder bright.
+[directory]
+style = "fg:15"
+before_repo_root_style = "fg:8"
+repo_root_style = "fg:15"
+format = "[$path]($style)[$read_only]($read_only_style) "
+read_only = " ro"
+read_only_style = "fg:1"
+truncation_length = 3
+truncation_symbol = "…/"
+truncate_to_repo = false
+
+[git_branch]
+symbol = ""
+style = "fg:8"
+format = "[$branch]($style) "
+
+[git_status]
+style = "fg:3"
+format = "([$ahead_behind$staged$modified$untracked$conflicted]($style) )"
+conflicted = "!$count "
+ahead = "⇡$count "
+behind = "⇣$count "
+diverged = "⇕ "
+staged = "+$count "
+modified = "~$count "
+untracked = "?$count "
+stashed = ""
+renamed = ""
+deleted = ""
+
+# A plain `$`: bright normally, red after a failed command.
+[character]
+success_symbol = "[\\$](fg:15)"
+error_symbol = "[\\$](fg:1)"
+vimcmd_symbol = "[:](fg:4)"
+
+[cmd_duration]
+style = "fg:8"
+format = "[$duration]($style)"
+min_time = 2000
+
+[aws]
+disabled = true
+[gcloud]
+disabled = true
+[package]
+disabled = true

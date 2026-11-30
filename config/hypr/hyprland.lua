@@ -32,12 +32,9 @@ hl.monitor({
 
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd --all")
-    hl.exec_cmd("waybar")
-    hl.exec_cmd("qs -c workspacebar")
-    hl.exec_cmd("qs -c commandspace")
-    hl.exec_cmd("qs -c clockpanel")
-    hl.exec_cmd("qs -c indicators")
-    hl.exec_cmd("dunst")
+    -- Liquid glass shell (dock, launcher, notifications, edge light).
+    -- The previous waybar and quickshell panels are not started with it.
+    hl.exec_cmd("qs -c liquid-glass")
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("hypridle")
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
@@ -65,37 +62,48 @@ hl.gesture({ fingers = 3, direction = "up",         action = "fullscreen" })
 hl.gesture({ fingers = 3, direction = "left",       action = "float" })
 
 ---- LOOK AND FEEL ----
--- Motion and spacing follow Omarchy's default Hyprland rice
--- (omacom/omarchy default/hypr/looknfeel.lua): square windows, open gaps,
--- a 2px gradient border, no blur or shadow, a short pop-in, and instant
--- workspace switches.
+-- Liquid glass: hairline borders, wallpaper blur, and the shell's spring
+-- motion. Colours come from the current rice palette (scheme/current.lua),
+-- written through by the shell as modules/theme_colors.lua.
 
-local active_border_color = { colors = { "rgba(33ccffee)", "rgba(00ff99ee)" }, angle = 45 }
-local inactive_border_color = "rgba(595959aa)"
+local m3 = require("modules.m3colors")
+local active_border_color = { colors = { "rgba(" .. (m3.border_active or (m3.primary .. "ee")) .. ")" } }
+local inactive_border_color = "rgba(" .. (m3.border_inactive or (m3.surface_variant .. "aa")) .. ")"
 
 hl.config({
     general = {
-        gaps_in = 5,
-        gaps_out = 10,
-        border_size = 2,
+        gaps_in = 3,
+        gaps_out = 6,
+        border_size = 1,
         col = {
             active_border = active_border_color,
             inactive_border = inactive_border_color,
         },
         extend_border_grab_area = 8,
-        resize_on_border = true,
+        resize_on_border = false,
         hover_icon_on_border = true,
         allow_tearing = false,
         layout = "dwindle",
     },
     decoration = {
-        rounding = 0,
+        rounding = m3.rounding or 16,
+        rounding_power = 2,
         dim_special = 0.3,
         active_opacity = 1,
         inactive_opacity = 1,
         fullscreen_opacity = 1,
-        blur = { enabled = false },
-        shadow = { enabled = false },
+        shadow = {
+            enabled = true,
+            range = 8,
+            render_power = 3,
+            color = "0x59" .. m3.surface_container_lowest,
+        },
+        blur = {
+            enabled = true,
+            size = 10,
+            passes = 3,
+            vibrancy = 0.16,
+        },
     },
     animations = { enabled = true },
     group = {
@@ -106,27 +114,32 @@ hl.config({
     },
 })
 
-hl.curve("easeOutQuint", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
-hl.curve("easeInOutCubic", { type = "bezier", points = { { 0.65, 0.05 }, { 0.36, 1 } } })
+hl.curve("m3Standard", { type = "bezier", points = { { 0.2, 0 }, { 0, 1 } } })
+hl.curve("m3StandardAccelerate", { type = "bezier", points = { { 0.3, 0 }, { 1, 1 } } })
+hl.curve("m3StandardDecelerate", { type = "bezier", points = { { 0, 0 }, { 0, 1 } } })
+hl.curve("m3EmphasizedAccelerate", { type = "bezier", points = { { 0.3, 0 }, { 0.8, 0.15 } } })
+hl.curve("m3EmphasizedDecelerate", { type = "bezier", points = { { 0.05, 0.7 }, { 0.1, 1 } } })
 hl.curve("linear", { type = "bezier", points = { { 0, 0 }, { 1, 1 } } })
-hl.curve("almostLinear", { type = "bezier", points = { { 0.5, 0.5 }, { 0.75, 1.0 } } })
-hl.curve("quick", { type = "bezier", points = { { 0.15, 0 }, { 0.1, 1 } } })
+-- Stiff and lightly damped so motion arrives and settles instead of floating.
+hl.curve("m3Spring", { type = "spring", mass = 1, stiffness = 280, dampening = 26 })
 
-hl.animation({ leaf = "global",       enabled = true,  speed = 8,    bezier = "default" })
-hl.animation({ leaf = "border",       enabled = true,  speed = 4.31, bezier = "easeOutQuint" })
-hl.animation({ leaf = "windows",      enabled = true,  speed = 3.03, bezier = "easeOutQuint" })
-hl.animation({ leaf = "windowsIn",    enabled = true,  speed = 3.28, bezier = "easeOutQuint", style = "popin 87%" })
-hl.animation({ leaf = "windowsOut",   enabled = true,  speed = 1.19, bezier = "linear",       style = "popin 87%" })
-hl.animation({ leaf = "fadeIn",       enabled = true,  speed = 1.38, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeOut",      enabled = true,  speed = 1.17, bezier = "almostLinear" })
-hl.animation({ leaf = "fade",         enabled = true,  speed = 2.42, bezier = "quick" })
-hl.animation({ leaf = "fadeSwitch",   enabled = false })
-hl.animation({ leaf = "layers",       enabled = true,  speed = 3.05, bezier = "easeOutQuint" })
-hl.animation({ leaf = "layersIn",     enabled = true,  speed = 3.2,  bezier = "easeOutQuint", style = "fade" })
-hl.animation({ leaf = "layersOut",    enabled = true,  speed = 1.2,  bezier = "linear",       style = "fade" })
-hl.animation({ leaf = "fadeLayersIn", enabled = true,  speed = 1.43, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeLayersOut",enabled = true,  speed = 1.11, bezier = "almostLinear" })
-hl.animation({ leaf = "workspaces",   enabled = false })
+hl.animation({ leaf = "global", enabled = true, speed = 5, bezier = "default" })
+hl.animation({ leaf = "border", enabled = true, speed = 2.4, bezier = "m3Standard" })
+hl.animation({ leaf = "windows", enabled = true, speed = 2.2, spring = "m3Spring" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.8, spring = "m3Spring", style = "popin 90%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.1, bezier = "m3EmphasizedAccelerate", style = "popin 87%" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.1, bezier = "m3StandardDecelerate" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 0.9, bezier = "m3StandardAccelerate" })
+hl.animation({ leaf = "fade", enabled = true, speed = 1.5, bezier = "m3Standard" })
+hl.animation({ leaf = "layers", enabled = true, speed = 2.0, bezier = "m3StandardDecelerate" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 2.0, bezier = "m3EmphasizedDecelerate", style = "fade" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.0, bezier = "m3EmphasizedAccelerate", style = "fade" })
+hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 1.0, bezier = "m3StandardDecelerate" })
+hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 0.8, bezier = "m3StandardAccelerate" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 1.6, spring = "m3Spring", style = "slidefade 12%" })
+hl.animation({ leaf = "workspacesIn", enabled = true, speed = 1.6, spring = "m3Spring", style = "slidefade 12%" })
+hl.animation({ leaf = "workspacesOut", enabled = true, speed = 1.6, spring = "m3Spring", style = "slidefade 12%" })
+hl.animation({ leaf = "zoomFactor", enabled = true, speed = 3.2, bezier = "m3Standard" })
 
 hl.config({
     dwindle = {
@@ -152,6 +165,9 @@ hl.config({
     cursor = {
         hide_on_key_press = true,
         warp_on_change_workspace = 1,
+        -- NVIDIA reimports a GPU cursor buffer on big commits such as
+        -- fullscreen. A CPU buffer stays on the hardware plane without that.
+        use_cpu_buffer = 1,
     },
     xwayland = {
         force_zero_scaling = true,
@@ -170,15 +186,33 @@ require("rules")
 -- HyprMod managed settings
 require("hyprland-gui")
 
--- Keep Omarchy's border after HyprMod, which sets its own border size and color.
+-- Keep the liquid-glass border after HyprMod, which sets its own border size and color.
 hl.config({
     general = {
-        gaps_in = 5,
-        gaps_out = 10,
-        border_size = 2,
+        gaps_in = 3,
+        gaps_out = 6,
+        border_size = 1,
         col = {
             active_border = active_border_color,
             inactive_border = inactive_border_color,
         },
+    },
+    decoration = {
+        rounding = m3.rounding or 16,
+        blur = { enabled = true, size = 10, passes = 3, vibrancy = 0.16 },
+    },
+    -- 0.57 defaults cm_auto_hdr to on. Chromium (and other fullscreen
+    -- clients) advertise HDR even for SDR content, so F11 / Super+F /
+    -- YouTube fullscreen modesets the M27Q into HDR and back. That
+    -- modeset is the one-second flicker. Stay in SDR unless HDR is set
+    -- explicitly on the monitor.
+    --
+    -- The shorter blink after that is the monitor reacting to a content
+    -- type infoframe (movie/game picture mode) and a CTM fade. Don't
+    -- send the infoframe, and don't fade the color matrix.
+    render = {
+        cm_auto_hdr = 0,
+        send_content_type = false,
+        ctm_animation = 0,
     },
 })

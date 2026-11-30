@@ -1,0 +1,149 @@
+{
+  "name": "Editorial Mono",
+  "description": "Near-black and off-white with one cool accent. Glass edges that catch the light, liquid motion.",
+  "font": "JetBrainsMono Nerd Font",
+  "shape": [
+    3,
+    6,
+    10,
+    16,
+    22
+  ],
+  "glow": {
+    "enabled": false,
+    "spread": 0,
+    "strength": 0
+  },
+  "surfaceTint": 0,
+  "dynamicColor": false,
+  "defaultAccent": "ice",
+  "accents": [
+    {
+      "key": "ice",
+      "name": "Ice",
+      "color": "#9db4ff"
+    },
+    {
+      "key": "chalk",
+      "name": "Chalk",
+      "color": "#ededea"
+    },
+    {
+      "key": "coral",
+      "name": "Coral",
+      "color": "#ff9e8a"
+    },
+    {
+      "key": "mint",
+      "name": "Mint",
+      "color": "#8fdcc2"
+    },
+    {
+      "key": "amber",
+      "name": "Amber",
+      "color": "#f2c46d"
+    }
+  ],
+  "dark": {
+    "primary": "#9db4ff",
+    "primaryContainer": "#1f2a4d",
+    "secondary": "#c8c8c3",
+    "secondaryContainer": "#26262a",
+    "tertiary": "#e6e6e1",
+    "tertiaryContainer": "#2b2b30",
+    "error": "#ff8a80",
+    "errorContainer": "#4a1a17",
+    "success": "#9fd5a3",
+    "info": "#9db4ff",
+    "background": "#0a0a0b",
+    "surface": "#0a0a0b",
+    "surfaceVariant": "#18181b",
+    "outline": "#5c5c61",
+    "outlineVariant": "#2b2b30",
+    "surfaceContainerLowest": "#000000",
+    "surfaceContainerLow": "#0e0e10",
+    "surfaceContainer": "#111113",
+    "surfaceContainerHigh": "#18181b",
+    "surfaceContainerHighest": "#1f1f23",
+    "on": {
+      "primary": "#0a0a0b",
+      "primaryContainer": "#dfe6ff",
+      "secondary": "#0a0a0b",
+      "secondaryContainer": "#ededea",
+      "tertiary": "#0a0a0b",
+      "tertiaryContainer": "#ededea",
+      "error": "#0a0a0b",
+      "errorContainer": "#ffdad6",
+      "background": "#ededea",
+      "surface": "#ededea",
+      "surfaceVariant": "#8b8b86"
+    }
+  },
+  "light": {
+    "primary": "#2f4fbf",
+    "primaryContainer": "#dfe6ff",
+    "secondary": "#3a3a3d",
+    "secondaryContainer": "#e4e4e0",
+    "tertiary": "#1a1a1c",
+    "tertiaryContainer": "#ecece8",
+    "error": "#b3261e",
+    "errorContainer": "#f9dedc",
+    "success": "#2e6b36",
+    "info": "#2f4fbf",
+    "background": "#f6f6f3",
+    "surface": "#f6f6f3",
+    "surfaceVariant": "#e8e8e4",
+    "outline": "#8a8a85",
+    "outlineVariant": "#d6d6d1",
+    "surfaceContainerLowest": "#ffffff",
+    "surfaceContainerLow": "#f1f1ee",
+    "surfaceContainer": "#ecece8",
+    "surfaceContainerHigh": "#e6e6e2",
+    "surfaceContainerHighest": "#e0e0dc",
+    "on": {
+      "primary": "#ffffff",
+      "primaryContainer": "#0d1a4d",
+      "secondary": "#ffffff",
+      "secondaryContainer": "#1a1a1c",
+      "tertiary": "#ffffff",
+      "tertiaryContainer": "#1a1a1c",
+      "error": "#ffffff",
+      "errorContainer": "#410e0b",
+      "background": "#141416",
+      "surface": "#141416",
+      "surfaceVariant": "#5c5c61"
+    }
+  },
+  "terminal": {
+    "dark": {
+      "background": "#0a0a0b",
+      "foreground": "#b8b8b3",
+      "cursor": "#ece5d8",
+      "selectionBackground": "#2b2b30",
+      "selectionForeground": "#d6d6d1",
+      "colors": [
+        "#18181b",
+        "#e8867d",
+        "#93c497",
+        "#a9a9a4",
+        "#9db4ff",
+        "#85857f",
+        "#9a9a95",
+        "#a9a9a4",
+        "#55555a",
+        "#f0a29a",
+        "#a9d4ad",
+        "#c8c8c3",
+        "#b7c6f5",
+        "#a9a9a4",
+        "#b0b0ab",
+        "#c8c8c3"
+      ]
+    }
+  },
+  "effects": {
+    "chromeEdges": true
+  },
+  "icons": "lucide",
+  "fontMono": "JetBrainsMono Nerd Font"
+}

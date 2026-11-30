@@ -18,15 +18,16 @@ if [[ -n "$current_wallpaper" && -f "$current_wallpaper" ]]; then
         "$HOME/.config/hypr/hyprlock.conf"
 fi
 
-# Static lock: stop the TTE screensaver once hyprlock is covering the screen
+# Static lock: stop the TTE screensaver once a lock is covering the screen
 # so the desktop never flashes through.
 (
     for _ in $(seq 1 50); do
         pidof hyprlock >/dev/null 2>&1 && break
+        pgrep -f "Lock\\.qml" >/dev/null 2>&1 && break
         sleep 0.05
     done
     "$HOME/.config/hypr/scripts/stop-screensaver.sh" force
 ) &
 
-hyprlock
-wait
+# Liquid glass lock. Falls back to hyprlock if Quickshell fails to come up.
+exec "$HOME/.config/quickshell/liquid-glass/scripts/lock.sh"
