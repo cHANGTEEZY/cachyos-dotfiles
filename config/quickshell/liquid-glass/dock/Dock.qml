@@ -92,10 +92,144 @@ PanelWindow {
     Component.onCompleted: {
         publishGeometry()
         refreshCover()
+        rebuildApps()
     }
 
-    readonly property int margin: 14
-    readonly property int restHeight: 48
+    readonly property int margin: 10
+    readonly property int restHeight: 68
+
+    // Apps that stay on the dock even when they are closed, in dock order.
+    readonly property var pinIds: [
+        "brave-browser", "zen", "kitty", "Alacritty",
+        "org.kde.dolphin", "spotify-launcher", "cursor", "firefox"
+    ]
+    property var dockApps: []
+    property int trashCount: 0
+    readonly property string trashIconPath: trashCount > 0
+        ? "/usr/share/icons/Adwaita/scalable/status/user-trash-full.svg"
+        : "/usr/share/icons/Adwaita/scalable/places/user-trash.svg"
+
+    function norm(s) {
+        return (s || "").toLowerCase().replace(/\.desktop$/, "").replace(/[^a-z0-9]/g, "")
+    }
+    function appKeyOf(t) {
+        const cls = (t.wayland && t.wayland.appId)
+            || (t.lastIpcObject && (t.lastIpcObject.class || t.lastIpcObject.initialClass))
+            || ""
+        return norm(cls)
+    }
+    function entryForId(id) {
+        if (!id) return null
+        return DesktopEntries.byId(id)
+            || DesktopEntries.byId(id + ".desktop")
+            || DesktopEntries.heuristicLookup(id)
+    }
+    function sameApp(a, b) {
+        const x = norm(a)
+        const y = norm(b)
+        if (!x || !y) return false
+        return x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0
+    }
+    function rebuildApps() {
+        const tops = Hyprland.toplevels ? Hyprland.toplevels.values : []
+        const running = []
+        for (let i = 0; i < tops.length; i++) {
+            const key = appKeyOf(tops[i])
+            if (!key || key.indexOf("screensaver") >= 0) continue
+            const active = tops[i].activated || (tops[i].wayland && tops[i].wayland.activated)
+            let found = false
+            for (let j = 0; j < running.length; j++) {
+                if (running[j].key === key) {
+                    if (active) running[j].focused = true
+                    found = true
+                    break
+                }
+            }
+            if (!found) {
+                const cls = (tops[i].wayland && tops[i].wayland.appId)
+                    || (tops[i].lastIpcObject && tops[i].lastIpcObject.class) || key
+                running.push({ key: key, cls: cls, focused: !!active })
+            }
+        }
+        const items = []
+        const used = {}
+        for (let i = 0; i < pinIds.length; i++) {
+            const entry = entryForId(pinIds[i])
+            if (!entry) continue
+            let run = null
+            for (let j = 0; j < running.length; j++) {
+                if (sameApp(running[j].key, pinIds[i]) || sameApp(running[j].key, entry.id) || sameApp(running[j].cls, entry.name)) {
+                    run = running[j]
+                    used[running[j].key] = true
+                    break
+                }
+            }
+            items.push({
+                key: run ? run.key : norm(entry.id || pinIds[i]),
+                name: entry.name || pinIds[i],
+                icon: entry.icon || "",
+                entryId: entry.id || pinIds[i],
+                running: !!run,
+                focused: !!(run && run.focused)
+            })
+        }
+        for (let i = 0; i < running.length; i++) {
+            if (used[running[i].key]) continue
+            const entry = entryForId(running[i].cls)
+            items.push({
+                key: running[i].key,
+                name: entry && entry.name ? entry.name : running[i].cls,
+                icon: entry && entry.icon ? entry.icon : "",
+                entryId: entry && entry.id ? entry.id : "",
+                running: true,
+                focused: running[i].focused
+            })
+        }
+        dockApps = items
+    }
+    function activateApp(app) {
+        const tops = Hyprland.toplevels ? Hyprland.toplevels.values : []
+        let fallback = null
+        for (let i = 0; i < tops.length; i++) {
+            if (!sameApp(appKeyOf(tops[i]), app.key)) continue
+            const active = tops[i].activated || (tops[i].wayland && tops[i].wayland.activated)
+            if (!active && tops[i].wayland) {
+                tops[i].wayland.activate()
+                return
+            }
+            fallback = tops[i]
+        }
+        if (fallback && fallback.wayland) {
+            fallback.wayland.activate()
+            return
+        }
+        const entry = entryForId(app.entryId)
+        if (entry) entry.execute()
+    }
+    Timer {
+        id: appRefresh
+        interval: 80
+        onTriggered: dock.rebuildApps()
+    }
+    Timer {
+        interval: 5000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!trashProbe.running) trashProbe.running = true
+    }
+    Process {
+        id: trashProbe
+        command: ["bash", "-c", "find \"$HOME/.local/share/Trash/files\" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l"]
+        stdout: StdioCollector {
+            onStreamFinished: dock.trashCount = parseInt(text.trim(), 10) || 0
+        }
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent() { appRefresh.restart() }
+        function onActiveToplevelChanged() { appRefresh.restart() }
+    }
     readonly property real screenW: dock.screen ? dock.screen.width : 1920
 
     // Target size for each mode; the capsule springs between them.
@@ -171,8 +305,8 @@ PanelWindow {
         // windows; the capsule stays lighter.
         // Light mode is white frosted glass rather than a grey tint.
         color: Material3.darkMode
-            ? Material3.withAlpha(Material3.surfaceContainer, dock.mode === "open" ? 0.5 : 0.5)
-            : Qt.rgba(1, 1, 1, dock.mode === "open" ? 0.62 : 0.6)
+            ? Material3.withAlpha(Material3.surfaceContainer, dock.mode === "open" ? 0.62 : 0.72)
+            : Qt.rgba(0.11, 0.11, 0.13, dock.mode === "open" ? 0.78 : 0.82)
         Behavior on color { ColorAnimation { duration: Material3.durationMedium } }
 
         Behavior on radius { NumberAnimation { duration: Material3.durationMedium; easing.type: Easing.OutCubic } }
@@ -180,17 +314,9 @@ PanelWindow {
         HoverHandler {
             id: hover
             onHoveredChanged: {
-                if (hovered) {
-                    leave.stop()
-                    if (dock.mode === "rest") dock.setMode("peek")
-                } else {
-                    leave.restart()
-                }
+                if (hovered) leave.stop()
+                else leave.restart()
             }
-        }
-        TapHandler {
-            enabled: dock.mode !== "open"
-            onTapped: dock.setMode("open")
         }
 
         // Real refraction (components/Refraction.qml). At rest and peek only
@@ -232,82 +358,120 @@ PanelWindow {
             Row {
                 id: restRow
                 anchors.centerIn: parent
-                // Gaps are explicit spacers rather than `spacing`, so the
-                // marquee's slot carries its own trailing gap and can shrink
-                // continuously to nothing: with `spacing`, a zero-width item
-                // still owns a gap, and dropping it snapped the width by 16px.
-                spacing: 0
+                spacing: 2
+                readonly property real pointerX: dockHover.hovered ? dockHover.point.position.x : -999
 
-                Workspaces {
-                    id: wsCell
-                    anchors.verticalCenter: parent.verticalCenter
-                    screen: dock.screen
-                }
-                Item { width: 16; height: 1 }
+                HoverHandler { id: dockHover }
 
-                // Peek: the marquee opens up between workspaces and time. Its
-                // slot is exactly the room the capsule has beyond its rest
-                // width, so the content follows the capsule frame by frame on
-                // the capsule's own spring, with nothing of its own to settle.
-                Item {
-                    id: slot
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: dock.mode === "open" ? 0 : Math.max(0, capsule.width - dock.restW)
-                    height: marquee.implicitHeight
-                    clip: true
-
-                Marquee {
-                    id: marquee
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(0, slot.width - 16)
-                    opacity: dock.mode === "peek" ? 1 : 0
-                    running: dock.mode === "peek"
-                    Behavior on opacity { NumberAnimation { duration: Material3.durationMedium } }
-
-                    MarqueeItem { label: "CPU"; value: SystemStats.cpuLabel }
-                    MarqueeItem { label: "RAM"; value: SystemStats.memLabel }
-                    MarqueeItem { label: "↓"; value: SystemStats.rxLabel }
-                    MarqueeItem { label: "↑"; value: SystemStats.txLabel }
-                    WindowTitle { screen: dock.screen; maxWidth: 260; visible: hasTitle }
-                }
-                }
-
-                Text {
-                    id: timeCell
-                    anchors.verticalCenter: parent.verticalCenter
-                    rightPadding: 16
-                    text: Qt.formatTime(clock.date, "HH:mm")
-                    color: Material3.on.surface
-                    font.family: Material3.fontFamilyMono
-                    font.pixelSize: Material3.titleSize
-                    font.weight: Font.Medium
-                }
-
-                Row {
-                    id: statusCell
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 4
-                    CapsuleIcon { iconName: "wifi" }
-                    CapsuleIcon { iconName: AudioService.volumeIcon }
-                    Row {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
-                        visible: UPower.displayDevice && UPower.displayDevice.isPresent
-                        CapsuleIcon { iconName: "battery_android_full" }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: UPower.displayDevice ? Math.round(UPower.displayDevice.percentage * 100) + "%" : ""
-                            color: Material3.on.surface
-                            font.family: Material3.fontFamilyMono
-                            font.pixelSize: Material3.labelSize
+                Repeater {
+                    model: dock.dockApps
+                    delegate: Item {
+                        id: appIcon
+                        required property var modelData
+                        width: 52
+                        height: 58
+                        readonly property real grow: {
+                            const dist = Math.abs(restRow.pointerX - (appIcon.x + appIcon.width / 2))
+                            if (restRow.pointerX < 0) return 1
+                            return Math.max(1, 1.38 - dist / 170)
                         }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 40
+                            height: 40
+                            radius: 10
+                            color: Material3.on.surface
+                            opacity: iconHover.hovered ? 0.08 : 0
+                        }
+
+                        Item {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 12
+                            width: 36
+                            height: 36
+                            transform: Scale {
+                                origin.x: 18
+                                origin.y: 36
+                                xScale: appIcon.grow
+                                yScale: appIcon.grow
+                            }
+
+                            IconImage {
+                                anchors.fill: parent
+                                visible: modelData.icon !== ""
+                                source: modelData.icon !== "" ? Quickshell.iconPath(modelData.icon, true) : ""
+                                asynchronous: true
+                                mipmap: true
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                visible: modelData.icon === ""
+                                text: (modelData.name || "?").charAt(0).toUpperCase()
+                                color: Material3.on.surface
+                                font.family: Material3.fontFamily
+                                font.pixelSize: 16
+                                font.weight: Font.Medium
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 4
+                            width: modelData.focused ? 12 : 4
+                            height: 4
+                            radius: 2
+                            visible: modelData.running
+                            color: Material3.on.surface
+                            opacity: modelData.focused ? 0.9 : 0.45
+                        }
+
+                        HoverHandler { id: iconHover }
+                        TapHandler { onTapped: dock.activateApp(modelData) }
                     }
                 }
 
-                // Width of everything except the marquee, for sizing it.
-                // The fixed parts only (never the slot, which is sized from
-                // this), so there is no binding loop.
-                readonly property real restWidth: wsCell.implicitWidth + 16 + timeCell.implicitWidth + statusCell.implicitWidth
+                Item {
+                    width: 14
+                    height: 58
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 1
+                        height: 28
+                        color: Material3.outlineVariant
+                    }
+                }
+
+                Item {
+                    id: trashIcon
+                    width: 52
+                    height: 58
+                    readonly property real grow: {
+                        const dist = Math.abs(restRow.pointerX - (trashIcon.x + trashIcon.width / 2))
+                        if (restRow.pointerX < 0) return 1
+                        return Math.max(1, 1.38 - dist / 170)
+                    }
+                    IconImage {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 12
+                        width: 36 * trashIcon.grow
+                        height: width
+                        source: "file://" + dock.trashIconPath
+                        asynchronous: true
+                        mipmap: true
+                    }
+                    HoverHandler { id: trashHover }
+                    TapHandler {
+                        onTapped: Quickshell.execDetached(["dolphin", "trash:/"])
+                    }
+                }
+
+                // Count the bin in by hand. implicitWidth was settling short, so the
+                // capsule clipped the last slot and nothing could sit at the end.
+                readonly property real restWidth: dock.dockApps.length * 54 + 14 + 56 + 32
             }
         }
 

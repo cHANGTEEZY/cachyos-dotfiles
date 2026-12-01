@@ -67,9 +67,10 @@ hl.gesture({ fingers = 3, direction = "left",       action = "float" })
 -- written through by the shell as modules/theme_colors.lua.
 
 local m3 = require("modules.m3colors")
--- Accent ring on the focused window, muted ring on the rest.
-local active_border_color = { colors = { "rgba(" .. m3.primary .. "ee)" } }
-local inactive_border_color = "rgba(" .. (m3.outline or m3.surface_variant) .. "88)"
+-- Accent ring on the focused window only. Unfocused windows stay borderless,
+-- and the drop shadow stays off so it cannot read as a white shine.
+local active_border_color = { colors = { "rgba(" .. m3.primary .. "aa)" } }
+local inactive_border_color = "rgba(00000000)"
 
 hl.config({
     general = {
@@ -93,12 +94,7 @@ hl.config({
         active_opacity = 1,
         inactive_opacity = 1,
         fullscreen_opacity = 1,
-        shadow = {
-            enabled = true,
-            range = 8,
-            render_power = 3,
-            color = "0x59" .. m3.surface_container_lowest,
-        },
+        shadow = { enabled = false },
         blur = {
             enabled = true,
             size = 10,
@@ -201,6 +197,7 @@ hl.config({
     },
     decoration = {
         rounding = m3.rounding or 16,
+        shadow = { enabled = false },
         blur = { enabled = true, size = 10, passes = 3, vibrancy = 0.16 },
     },
     -- 0.57 defaults cm_auto_hdr to on. Chromium (and other fullscreen
