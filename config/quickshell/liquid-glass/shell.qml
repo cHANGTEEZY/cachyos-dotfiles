@@ -34,7 +34,10 @@ ShellRoot {
             // bottom that opens into the panel. Others keep the bar + shade.
             LazyLoader {
                 active: Material3.chromeEdges
-                component: Dock { screen: pairRoot.modelData }
+                component: Item {
+                    Dock { screen: pairRoot.modelData }
+                    MacBar { screen: pairRoot.modelData }
+                }
             }
             LazyLoader {
                 active: !Material3.chromeEdges

@@ -64,9 +64,9 @@ def write(path, comment, body):
 
 
 def window_borders(pal, roles):
-    """Hyprland border colours as rrggbbaa. The focused window keeps a
-    visible accent ring; unfocused windows stay on a dim outline."""
-    return roles["primary"].lstrip("#") + "ee", roles["outline"].lstrip("#") + "88"
+    """Hyprland border colours as rrggbbaa. Only the focused window gets a
+    subtle accent ring. Unfocused windows have no border."""
+    return roles["primary"].lstrip("#") + "aa", "00000000"
 
 
 def hypr(pal, roles):
@@ -79,10 +79,9 @@ def hypr(pal, roles):
         return
     # Push the visible bits live so the change shows without a Hyprland
     # reload. Fails quietly when Hyprland isn't running.
-    low = roles["surfaceContainerLowest"].lstrip("#")
     lua = ("hl.config({ general = { col = { "
            f'active_border = {{ colors = {{ "rgba({active})" }} }}, inactive_border = "rgba({inactive})" }} }}, '
-           f'decoration = {{ rounding = {int(pal.get("rounding", 4))}, shadow = {{ color = "0x59{low}" }} }} }})')
+           f'decoration = {{ rounding = {int(pal.get("rounding", 4))}, shadow = {{ enabled = false }} }} }})')
     subprocess.run(["hyprctl", "eval", lua], capture_output=True, timeout=5)
 
 
