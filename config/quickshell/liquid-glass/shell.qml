@@ -36,7 +36,10 @@ ShellRoot {
                 active: Material3.chromeEdges
                 component: Item {
                     Dock { screen: pairRoot.modelData }
-                    MacBar { screen: pairRoot.modelData }
+                    MacBar {
+                        screen: pairRoot.modelData
+                        onSpotlightRequested: launcher.toggle()
+                    }
                 }
             }
             LazyLoader {
