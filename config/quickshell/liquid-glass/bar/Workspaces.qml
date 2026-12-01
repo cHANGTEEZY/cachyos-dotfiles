@@ -17,6 +17,9 @@ Item {
     id: root
 
     property var screen: null
+    // Color of the dim tick for each workspace. The menu bar has no
+    // background, so it passes a color that shows on any wallpaper.
+    property color tickColor: Material3.surfaceContainerHighest
 
     FileView {
         id: barConfigFile
@@ -72,7 +75,7 @@ Item {
                     width: 7
                     height: 4
                     radius: Math.min(2, Material3.shapeXS)
-                    color: slot.modelData.urgent ? Material3.error : Material3.surfaceContainerHighest
+                    color: slot.modelData.urgent ? Material3.error : root.tickColor
                     Behavior on color { ColorAnimation { duration: Material3.durationMedium } }
                 }
 

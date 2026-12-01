@@ -1,31 +1,56 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import Quickshell.Bluetooth
 import Quickshell.Networking
+import Quickshell.Services.Mpris
+import Quickshell.Services.UPower
 import "../components"
 import "../services"
-import "../shade"
 import "../themes"
 
-// macOS-style menu bar for the liquid-glass theme.
-// Left: close / minimize / fullscreen for the focused window, then that app
-// and the other apps open on this screen. Right: control center and the date.
+// macOS-style menu bar for the liquid-glass theme. It has no background of
+// its own: the items sit on the wallpaper, as they do in macOS 26.
+// Left: the Apple menu and the workspace switcher. Right: status icons that
+// each open their own menu, Spotlight, the control center, and the date,
+// which opens the world clock.
 Item {
     id: mac
 
     property var screen
-    property bool ccOpen: false
-    onCcOpenChanged: {
-        if (ccOpen) {
-            appleOpen = false
-            ccBrightness.refresh()
-        }
+    // Asks the shell to open the launcher, which is shared by every screen.
+    signal spotlightRequested()
+
+    // The one popup that is open: "" for none, "apple", "cc", "clock", or a
+    // status menu: wifi | bluetooth | sound | playing | focus | battery.
+    property string panel: ""
+    readonly property bool appleOpen: panel === "apple"
+    readonly property bool ccOpen: panel === "cc"
+    readonly property bool clockOpen: panel === "clock"
+    readonly property bool statusOpen: ["wifi", "bluetooth", "sound", "playing", "focus", "battery"].indexOf(panel) >= 0
+    // Left edge of the status icon whose menu is open; the menu hangs from it.
+    property real menuX: 0
+
+    function toggle(name) { panel = panel === name ? "" : name }
+    function toggleAt(name, item) {
+        menuX = item.mapToItem(null, 0, 0).x
+        toggle(name)
     }
-    property bool appleOpen: false
-    onAppleOpenChanged: if (appleOpen) { ccOpen = false; appleView = "" }
+    onPanelChanged: {
+        if (panel === "cc") card.refresh()
+        if (panel === "apple") appleView = ""
+    }
+
+    readonly property var battery: UPower.displayDevice
+    readonly property bool hasBattery: battery && battery.isPresent
+    readonly property bool charging: hasBattery && (battery.state === UPowerDeviceState.Charging
+        || battery.state === UPowerDeviceState.PendingCharge)
+    readonly property string batteryIcon: charging ? "battery_android_bolt"
+        : !hasBattery || battery.percentage >= 0.95 ? "battery_android_full"
+        : "battery_android_" + Math.min(6, Math.floor(battery.percentage * 7))
+
     // "" menu, "about", or a confirm id: logout | restart | shutdown
     property string appleView: ""
     property string hostName: ""
@@ -38,13 +63,24 @@ Item {
             if (!aboutProc.running) aboutProc.running = true
             return
         }
+        if (id === "settings") {
+            panel = ""
+            Quickshell.execDetached(["qs", "--no-duplicate", "-p", Quickshell.shellPath("ControlCenter.qml")])
+            return
+        }
+        if (id === "forcequit") {
+            // Hyprland's kill mode: the next window clicked is closed by force.
+            panel = ""
+            Quickshell.execDetached(["hyprctl", "kill"])
+            return
+        }
         if (id === "sleep") {
-            appleOpen = false
+            panel = ""
             Quickshell.execDetached(["systemctl", "suspend"])
             return
         }
         if (id === "lock") {
-            appleOpen = false
+            panel = ""
             Quickshell.execDetached([Quickshell.shellPath("scripts/lock.sh")])
             return
         }
@@ -53,7 +89,7 @@ Item {
 
     function confirmApple() {
         const id = appleView
-        appleOpen = false
+        panel = ""
         if (id === "logout")
             Quickshell.execDetached(["hyprctl", "dispatch", "exit"])
         else if (id === "restart")
@@ -75,6 +111,61 @@ Item {
         }
     }
 
+    // One item in the bar: an icon, a glyph from the text font, or a label.
+    // Inline components cannot see this file's ids, so it reports taps
+    // through a signal and is told when its menu is open.
+    component StatusItem: Item {
+        id: item
+        property string iconName: ""
+        property string glyph: ""
+        property string label: ""
+        property bool open: false
+        signal tapped()
+
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        width: itemRow.implicitWidth + (item.label !== "" ? 16 : 12)
+        height: 22
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 6
+            color: "#ffffff"
+            opacity: item.open ? 0.22 : (itemHover.hovered ? 0.12 : 0)
+        }
+        Row {
+            id: itemRow
+            anchors.centerIn: parent
+            spacing: 4
+
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: item.iconName !== ""
+                name: item.iconName !== "" ? item.iconName : "circle"
+                size: 15
+                color: "#ffffff"
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: item.glyph !== ""
+                text: item.glyph
+                color: "#ffffff"
+                font.family: Material3.fontFamily
+                font.pixelSize: 15
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: item.label !== ""
+                text: item.label
+                color: "#ffffff"
+                font.family: Material3.fontFamily
+                font.pixelSize: 13
+                font.weight: Font.Medium
+            }
+        }
+        HoverHandler { id: itemHover }
+        TapHandler { onTapped: item.tapped() }
+    }
+
     PanelWindow {
         id: bar
         screen: mac.screen
@@ -89,49 +180,42 @@ Item {
         WlrLayershell.namespace: "quickshell-bar"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-        Rectangle {
+        // Nothing is drawn behind the items. A soft shadow under them keeps
+        // white text readable on a bright wallpaper.
+        Item {
             anchors.fill: parent
-            color: Qt.rgba(0.09, 0.09, 0.11, 0.82)
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: "#000000"
+                shadowOpacity: 0.6
+                shadowBlur: 0.35
+                shadowVerticalOffset: 1
+            }
 
             Item {
                 anchors.left: parent.left
                 anchors.right: clockRow.left
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                anchors.leftMargin: 14
+                anchors.leftMargin: 8
                 anchors.rightMargin: 16
                 clip: true
 
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 16
+                    spacing: 12
 
-                    Item {
-                        id: appleButton
-                        width: 28
-                        height: 22
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 6
-                            color: "#ffffff"
-                            opacity: mac.appleOpen ? 0.16 : (appleHover.hovered ? 0.1 : 0)
-                        }
-                        Text {
-                            anchors.centerIn: parent
-                            text: "\uf179"
-                            color: "#ffffff"
-                            font.family: Material3.fontFamily
-                            font.pixelSize: 15
-                        }
-                        HoverHandler { id: appleHover }
-                        TapHandler { onTapped: mac.appleOpen = !mac.appleOpen }
+                    StatusItem {
+                        glyph: "\uf179"
+                        open: mac.appleOpen
+                        onTapped: mac.toggle("apple")
                     }
 
                     Workspaces {
                         anchors.verticalCenter: parent.verticalCenter
                         screen: mac.screen
+                        tickColor: Qt.rgba(1, 1, 1, 0.5)
                     }
                 }
             }
@@ -139,31 +223,61 @@ Item {
             Row {
                 id: clockRow
                 anchors.right: parent.right
-                anchors.rightMargin: 12
+                anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
 
-                // The same cluster macOS keeps at the top right. Each glyph
-                // opens the control panel; the last one is the panel button.
-                Repeater {
-                    model: [
-                        { icon: Networking.wifiEnabled ? "wifi" : "wifi_off" },
-                        { icon: Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled ? "bluetooth" : "bluetooth_disabled" },
-                        { icon: DndStore.active ? "dnd" : AudioService.volumeIcon },
-                        { icon: NightLight.enabled ? "brightness_low" : "brightness" }
-                    ]
-                    delegate: Item {
-                        required property var modelData
-                        width: 26
-                        height: 22
-                        anchors.verticalCenter: parent.verticalCenter
-                        Icon {
-                            anchors.centerIn: parent
-                            name: modelData.icon
-                            size: 15
-                            color: "#f5f5f7"
-                        }
-                        TapHandler { onTapped: mac.ccOpen = !mac.ccOpen }
+                // Status menus. Now Playing and Focus show only while they
+                // are active, and Battery only on a machine that has one.
+                StatusItem {
+                    id: playingItem
+                    visible: Mpris.players.values.length > 0 || mac.panel === "playing"
+                    iconName: "music_note"
+                    open: mac.panel === "playing"
+                    onTapped: mac.toggleAt("playing", playingItem)
+                }
+                StatusItem {
+                    id: focusItem
+                    visible: DndStore.active || mac.panel === "focus"
+                    iconName: "dark_mode"
+                    open: mac.panel === "focus"
+                    onTapped: mac.toggleAt("focus", focusItem)
+                }
+                StatusItem {
+                    iconName: NightLight.enabled ? "brightness_low" : "brightness"
+                    onTapped: mac.toggle("cc")
+                }
+                StatusItem {
+                    id: bluetoothItem
+                    iconName: Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled ? "bluetooth" : "bluetooth_disabled"
+                    open: mac.panel === "bluetooth"
+                    onTapped: mac.toggleAt("bluetooth", bluetoothItem)
+                }
+                StatusItem {
+                    id: soundItem
+                    iconName: AudioService.volumeIcon
+                    open: mac.panel === "sound"
+                    onTapped: mac.toggleAt("sound", soundItem)
+                }
+                StatusItem {
+                    id: batteryItem
+                    visible: mac.hasBattery
+                    iconName: mac.batteryIcon
+                    label: mac.hasBattery ? Math.round(mac.battery.percentage * 100) + "%" : ""
+                    open: mac.panel === "battery"
+                    onTapped: mac.toggleAt("battery", batteryItem)
+                }
+                StatusItem {
+                    id: wifiItem
+                    iconName: ConnectivityService.wifiAvailable && Networking.wifiEnabled ? "wifi" : "wifi_off"
+                    open: mac.panel === "wifi"
+                    onTapped: mac.toggleAt("wifi", wifiItem)
+                }
+                StatusItem {
+                    iconName: "search"
+                    onTapped: {
+                        mac.panel = ""
+                        mac.spotlightRequested()
                     }
                 }
 
@@ -172,7 +286,7 @@ Item {
                     height: 22
                     radius: 6
                     anchors.verticalCenter: parent.verticalCenter
-                    color: mac.ccOpen ? Qt.rgba(1, 1, 1, 0.18) : (ccHover.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent")
+                    color: mac.ccOpen ? Qt.rgba(1, 1, 1, 0.22) : (ccHover.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent")
                     border.width: 1
                     border.color: Qt.rgba(1, 1, 1, mac.ccOpen ? 0.9 : 0.75)
 
@@ -183,17 +297,14 @@ Item {
                         color: "#ffffff"
                     }
                     HoverHandler { id: ccHover }
-                    TapHandler { onTapped: mac.ccOpen = !mac.ccOpen }
+                    TapHandler { onTapped: mac.toggle("cc") }
                 }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    leftPadding: 8
-                    text: Qt.formatDateTime(menuClock.date, "ddd MMM d  h:mm AP")
-                    color: "#f5f5f7"
-                    font.family: Material3.fontFamily
-                    font.pixelSize: 13
-                    font.weight: Font.Medium
+                // The date opens the world clock.
+                StatusItem {
+                    label: Qt.formatDateTime(menuClock.date, "ddd MMM d  h:mm AP")
+                    open: mac.clockOpen
+                    onTapped: mac.toggle("clock")
                 }
             }
         }
@@ -201,10 +312,12 @@ Item {
         SystemClock { id: menuClock; precision: SystemClock.Minutes }
     }
 
+    // The control center and the status menus share one window; whichever
+    // is open is the one shown.
     PanelWindow {
         id: popup
         screen: mac.screen
-        visible: mac.ccOpen
+        visible: mac.ccOpen || mac.statusOpen
         anchors.top: true
         anchors.left: true
         anchors.right: true
@@ -214,115 +327,45 @@ Item {
         exclusiveZone: 0
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell-shade"
-        WlrLayershell.keyboardFocus: mac.ccOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: popup.visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
         MouseArea {
             anchors.fill: parent
-            onClicked: mac.ccOpen = false
+            onClicked: mac.panel = ""
         }
 
         Item {
-            focus: mac.ccOpen
-            Keys.onEscapePressed: mac.ccOpen = false
-        }
+            id: popupArea
+            anchors.fill: parent
+            focus: popup.visible
+            Keys.onEscapePressed: mac.panel = ""
 
-        Rectangle {
-            id: card
-            anchors.top: parent.top
-            anchors.right: parent.right
-            anchors.topMargin: bar.implicitHeight + 8
-            anchors.rightMargin: 10
-            width: 360
-            height: ccCol.implicitHeight + 28
-            radius: 18
-            color: Material3.darkMode
-                ? Material3.withAlpha(Material3.surfaceContainer, 0.86)
-                : Qt.rgba(0.11, 0.11, 0.13, 0.92)
-            border.width: 1
-            border.color: Material3.withAlpha(Material3.outlineVariant, 0.45)
-
-            MouseArea { anchors.fill: parent }
-
-            Column {
-                id: ccCol
-                anchors.left: parent.left
-                anchors.right: parent.right
+            ControlCenterCard {
+                id: card
+                visible: mac.ccOpen
                 anchors.top: parent.top
-                anchors.margins: 14
-                spacing: 10
-
-                Grid {
-                    width: parent.width
-                    columns: 2
-                    rowSpacing: 8
-                    columnSpacing: 8
-
-                    QuickToggle {
-                        width: (parent.width - 8) / 2
-                        iconName: Networking.wifiEnabled ? "wifi" : "wifi_off"
-                        label: "Wi-Fi"
-                        checked: Networking.wifiEnabled
-                        onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
-                    }
-                    QuickToggle {
-                        width: (parent.width - 8) / 2
-                        iconName: Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled ? "bluetooth" : "bluetooth_disabled"
-                        label: "Bluetooth"
-                        checked: Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.enabled : false
-                        onToggled: {
-                            if (Bluetooth.defaultAdapter)
-                                Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled
-                        }
-                    }
-                    QuickToggle {
-                        width: (parent.width - 8) / 2
-                        iconName: "dnd"
-                        label: "Silent"
-                        checked: DndStore.active
-                        onToggled: DndStore.setActive(!checked)
-                    }
-                    QuickToggle {
-                        width: (parent.width - 8) / 2
-                        iconName: "brightness_low"
-                        label: "Night light"
-                        checked: NightLight.enabled
-                        onToggled: NightLight.setEnabled(!NightLight.enabled)
-                    }
-                }
-
-                MSlider {
-                    id: volSlider
-                    width: parent.width
-                    iconName: AudioService.volumeIcon
-                    maxValue: 2.0
-                    onMoved: (v) => AudioService.setDefaultVolume(v)
-                    Binding {
-                        target: volSlider
-                        property: "value"
-                        value: AudioService.volume
-                        when: !volSlider.dragging
-                    }
-                }
-
-                MSlider {
-                    id: brightSlider
-                    width: parent.width
-                    iconName: "brightness"
-                    fillColor: Material3.tertiary
-                    onCommitted: (v) => ccBrightness.setBrightness(v)
-                    Binding {
-                        target: brightSlider
-                        property: "value"
-                        value: ccBrightness.current
-                        when: !brightSlider.dragging
-                    }
-                }
+                anchors.right: parent.right
+                anchors.topMargin: bar.implicitHeight + 8
+                anchors.rightMargin: 10
+                screen: mac.screen
             }
 
-            ChromeEdge { radius: card.radius; restIntensity: 0.35 }
+            StatusMenu {
+                visible: mac.statusOpen
+                mode: mac.statusOpen ? mac.panel : ""
+                // Hangs from its icon, pulled left when it would leave the screen.
+                x: Math.max(10, Math.min(mac.menuX, popupArea.width - width - 10))
+                y: bar.implicitHeight + 6
+                onDismiss: mac.panel = ""
+            }
         }
+    }
 
-        Brightness { id: ccBrightness; screen: mac.screen }
+    WorldClockPanel {
+        screen: mac.screen
+        open: mac.clockOpen
+        topOffset: bar.implicitHeight + 8
+        onCloseRequested: mac.panel = ""
     }
 
     PanelWindow {
@@ -341,12 +384,12 @@ Item {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: mac.appleOpen = false
+            onClicked: mac.panel = ""
         }
 
         Item {
             focus: mac.appleOpen
-            Keys.onEscapePressed: mac.appleView === "" ? mac.appleOpen = false : mac.appleView = ""
+            Keys.onEscapePressed: mac.appleView === "" ? mac.panel = "" : mac.appleView = ""
         }
 
         Rectangle {
@@ -377,12 +420,16 @@ Item {
                     model: [
                         { id: "about", label: "About This PC" },
                         { id: "sep" },
-                        { id: "sleep", label: "Sleep" },
-                        { id: "lock", label: "Lock Screen" },
-                        { id: "logout", label: "Log Out" },
+                        { id: "settings", label: "System Settings\u2026" },
                         { id: "sep2" },
-                        { id: "restart", label: "Restart" },
-                        { id: "shutdown", label: "Shut Down" }
+                        { id: "forcequit", label: "Force Quit\u2026" },
+                        { id: "sep3" },
+                        { id: "sleep", label: "Sleep" },
+                        { id: "restart", label: "Restart\u2026" },
+                        { id: "shutdown", label: "Shut Down\u2026" },
+                        { id: "sep4" },
+                        { id: "lock", label: "Lock Screen" },
+                        { id: "logout", label: "Log Out\u2026" }
                     ]
                     delegate: Item {
                         required property var modelData
