@@ -14,6 +14,8 @@ Rectangle {
     id: card
 
     property var screen
+    // How far open the card is, 0..1: the bar scales and fades it with this.
+    property real show: 1
 
     // Brightness is read over DDC, which is slow, so the bar asks for it when
     // the panel opens instead of polling.
@@ -46,11 +48,11 @@ Rectangle {
     width: 360
     height: content.implicitHeight + 24
     radius: 20
-    color: Material3.darkMode
-        ? Material3.withAlpha(Material3.surfaceContainer, 0.86)
-        : Qt.rgba(0.11, 0.11, 0.13, 0.92)
+    color: Material3.glassTint
     border.width: 1
-    border.color: Material3.withAlpha(Material3.outlineVariant, 0.45)
+    border.color: Material3.glassBorder
+
+    Glass { screen: card.screen; follow: card.show }
 
     // Clicks on the card stay on the card; the window behind it closes the panel.
     MouseArea { anchors.fill: parent }

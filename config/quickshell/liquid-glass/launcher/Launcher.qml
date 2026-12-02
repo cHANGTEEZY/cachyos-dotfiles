@@ -5,24 +5,41 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import Quickshell.Hyprland
 import "../components"
+import "../services"
 import "../themes"
 
-// Application launcher — the SUPER+SPACE surface, replacing rofi.
+// The launcher: one panel for finding things, with two modes.
 //
-// Framed as a command console rather than a menu: a bracketed panel with a
-// `▸` prompt, a live result count in the header, and key hints along the
-// bottom edge. Two modes, switched by what you type rather than by a mode
-// key, since rofi's mode cycling was never visible in the UI anyway:
+//   apps       SUPER+SPACE  applications, system actions (lock, restart…),
+//                           a calculator, and `> …` to run a shell command
+//   clipboard  SUPER+V      what was copied: search it, copy it back, delete
 //
-//   (default)  fuzzy search over .desktop entries
-//   > …        run the rest of the line as a shell command
+// This file is the controller and the window. It turns whichever mode is
+// showing into one list of `rows` and knows what activating or removing a
+// row means; the views only draw rows and forward keys to `handleKey`. There
+// are two views: the glass spotlight (Spotlight.qml) for editorial themes,
+// and the bracketed console panel below for the others.
 //
-// A query that matches no application also offers to run itself, so a typo'd
-// app name and a deliberate command land in the same place.
+// A row:
+//   source     "app" | "action" | "calc" | "run" | "clip"
+//   key        unique within the list
+//   title, detail
+//   icon       themed icon path, or ""
+//   iconName   icon-font glyph name, used when there is no `icon`
+//   glyph      plain character, used when there is neither
+//   thumbKey   ClipboardHistory.thumbs key of an image preview, or ""
+//   swatch     a colour to show instead of an icon, or ""
+//   tall       has a thumbnail, so the row is taller
+//   wrap       title may run to two lines
+//   removable  Delete removes it
+//   hint       what Return does to it: "Open", "Copy", "Run"
+//   payload    the thing itself
 PanelWindow {
     id: root
 
     property bool opened: false
+    property string mode: "apps"
+    readonly property bool clipMode: mode === "clipboard"
 
     // Follows focus. A single un-screened PanelWindow lands on whichever
     // output Wayland hands it (here, always the left-hand monitor), so the
@@ -40,24 +57,63 @@ PanelWindow {
     // moving to the centre of the screen and opening into the search panel.
     readonly property bool editorial: Material3.chromeEdges
 
-    function open() {
+    // The views own the text field. This asks whichever is showing to empty
+    // it and take the keyboard.
+    signal inputReset()
+
+    function _enter(m) {
+        root.mode = m === "clipboard" ? "clipboard" : "apps"
+        root.confirm = null
+        root.copiedKey = ""
+        root.query = ""
+        root.selectedIndex = 0
+        if (root.clipMode) ClipboardHistory.refresh()
+        root.inputReset()
+    }
+
+    function open(m) {
         const target = root.focusedScreen()
         if (target) root.screen = target
+        closeTimer.stop()
         root.opened = true
-        root.selectedIndex = 0
-        if (root.editorial) {
-            spotlight.openFrom(root.screen ? root.screen.name : "")
-        } else {
-            input.text = ""
-            input.forceActiveFocus()
-        }
+        if (root.editorial) spotlight.openFrom(root.screen ? root.screen.name : "")
+        root._enter(m)
     }
     function close() {
         if (!root.opened) return
+        closeTimer.stop()
         root.opened = false
+        root.confirm = null
         if (root.editorial) spotlight.closeToDock()
     }
-    function toggle() { root.opened ? root.close() : root.open() }
+    function setMode(m) {
+        if (!root.opened || m === root.mode) return
+        closeTimer.stop()
+        root._enter(m)
+    }
+    // Opens on a mode, or switches to it when the panel is already up.
+    function show(m) { root.opened ? root.setMode(m || "apps") : root.open(m) }
+    // What the key binds call: the key of the mode that is showing closes
+    // the panel, the other mode's key switches to it.
+    function toggle(m) {
+        const want = m || "apps"
+        if (!root.opened) root.open(want)
+        else if (root.mode === want) root.close()
+        else root.setMode(want)
+    }
+
+    IpcHandler {
+        target: "launcher"
+        function toggle(): void { root.toggle("apps") }
+        function open(): void { root.show("apps") }
+        function close(): void { root.close() }
+    }
+    IpcHandler {
+        target: "clipboard"
+        function toggle(): void { root.toggle("clipboard") }
+        function open(): void { root.show("clipboard") }
+        function close(): void { root.close() }
+    }
 
     // Drives both the reveal animation and `visible`: bound straight to
     // `opened`, the window would vanish before it could animate out.
@@ -89,9 +145,16 @@ PanelWindow {
     // ── Query state ──────────────────────────────────────────────
     // Set by whichever search field is showing.
     property string query: ""
-    readonly property bool runMode: root.query.startsWith(">")
+    readonly property bool runMode: !root.clipMode && root.query.startsWith(">")
     readonly property string runCommand: root.runMode
         ? root.query.slice(1).trim() : root.query.trim()
+
+    // Which row is highlighted. Owned here rather than read off the
+    // ListView's `currentIndex`: that resets to -1 whenever the model object
+    // is replaced, which `rows` does on every keystroke, and the reset does
+    // not always coincide with a count change — so the highlight would
+    // vanish and Return would have nothing to act on.
+    property int selectedIndex: 0
 
     // How often each entry has been launched from here, by desktop-entry id.
     // Pure text scoring cannot separate "Thunar File Manager" from "Thunar
@@ -133,117 +196,365 @@ PanelWindow {
         return Math.min(root.usageCount(entry), 8) * 12
     }
 
-    // Scored match over name / generic name / comment. Deliberately simple:
-    // rank by *where* the query lands, not by an edit distance — for a list
-    // this size "starts with what I typed" is the only ordering anyone
-    // actually predicts.
-    function scoreEntry(entry, needle) {
-        const name = (entry.name || "").toLowerCase()
-        if (name === needle) return 1000
-        if (name.startsWith(needle)) return 800 - name.length
-
-        // Word-start match: "web" finds "Firefox Web Browser".
-        const words = name.split(/[\s\-_]+/)
-        for (let i = 0; i < words.length; i++)
-            if (words[i].startsWith(needle)) return 600 - i
-
-        if (name.includes(needle)) return 400
-        const generic = (entry.genericName || "").toLowerCase()
-        if (generic.includes(needle)) return 300
-        const comment = (entry.comment || "").toLowerCase()
-        if (comment.includes(needle)) return 100
-        return -1
+    AppSearch { id: search }
+    SystemActions { id: actions }
+    Calculator {
+        id: calc
+        input: root.opened && !root.clipMode ? root.query : ""
     }
 
-    // Which row is highlighted. Owned here rather than read off the
-    // ListView's `currentIndex`: that resets to -1 whenever the model object
-    // is replaced, which `results` does on every keystroke, and the reset
-    // does not always coincide with a count change — so the highlight would
-    // vanish and Return would have nothing to launch.
-    property int selectedIndex: 0
+    // ── Rows ─────────────────────────────────────────────────────
+    function _row(fields) {
+        return Object.assign({
+            source: "", key: "", title: "", detail: "", icon: "", iconName: "",
+            glyph: "", thumbKey: "", swatch: "", tall: false, wrap: false,
+            removable: false, hint: "Open", payload: null
+        }, fields)
+    }
 
-    // Full match set — the header reports this, so a capped list still shows
-    // the true number of matches rather than the cap.
-    readonly property var allResults: {
-        if (root.runMode) return []
+    function _appRow(entry) {
+        return root._row({
+            source: "app", key: "app:" + entry.id,
+            title: entry.name || "",
+            detail: entry.genericName || entry.comment || "",
+            icon: entry.icon ? Quickshell.iconPath(entry.icon, true) : "",
+            payload: entry
+        })
+    }
+
+    // The list is capped because every row looks up a themed icon, and
+    // nobody arrows through 300 entries. `total` is the uncapped count, so
+    // the header still reports how many matched.
+    readonly property int maxRows: 40
+
+    // Apps mode, before the calculator's answer is put on top.
+    //   rows      what to list
+    //   total     how many matched
+    //   guessed   nothing matched properly; the rows are near-misses
+    readonly property var _found: {
+        if (root.clipMode || root.runMode) return { rows: [], total: 0, guessed: false }
 
         const all = DesktopEntries.applications
             ? DesktopEntries.applications.values : []
+        const visible = all.filter(e => !e.noDisplay)
         const needle = root.query.trim().toLowerCase()
 
-        const visible = all.filter(e => !e.noDisplay)
         // With no query, lead with what actually gets launched — an
         // alphabetical wall means the first thing you see is whatever starts
         // with "A", which is never what you wanted.
         if (needle === "") {
-            return [...visible].sort((a, b) =>
+            const sorted = [...visible].sort((a, b) =>
                 root.usageCount(b) - root.usageCount(a)
                 || (a.name || "").localeCompare(b.name || ""))
+            return {
+                rows: sorted.slice(0, root.maxRows).map(e => root._appRow(e)),
+                total: sorted.length, guessed: false
+            }
         }
 
         const scored = []
         for (let i = 0; i < visible.length; i++) {
-            const s = root.scoreEntry(visible[i], needle)
+            const s = search.score(visible[i], needle)
             if (s >= 0)
                 scored.push({
-                    entry: visible[i],
-                    score: s + root.usageBoost(visible[i])
+                    entry: visible[i], action: null, name: visible[i].name || "",
+                    tier: search.tierOf(s), score: s + root.usageBoost(visible[i])
                 })
         }
-        scored.sort((a, b) => b.score - a.score
-            || (a.entry.name || "").localeCompare(b.entry.name || ""))
-        return scored.map(s => s.entry)
+        for (let i = 0; i < actions.all.length; i++) {
+            const s = search.score(actions.all[i], needle)
+            // Guesses are for app names. An action is only offered when the
+            // query really names it, and sits below the apps of its tier.
+            if (s >= 0 && search.tierOf(s) > search.fuzzyTier)
+                scored.push({
+                    entry: null, action: actions.all[i], name: actions.all[i].name,
+                    tier: search.tierOf(s), score: search.tierOf(s) * 1000 - 1
+                })
+        }
+        scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+
+        return {
+            rows: scored.slice(0, root.maxRows).map(s => s.entry
+                ? root._appRow(s.entry)
+                : root._row({
+                    source: "action", key: "action:" + s.action.id,
+                    title: s.action.name, detail: s.action.detail,
+                    iconName: s.action.iconName, hint: "Run", payload: s.action
+                })),
+            total: scored.length,
+            guessed: scored.length > 0 && scored[0].tier <= search.fuzzyTier
+        }
     }
 
-    // What the list actually renders. Capped because the delegate builds a
-    // themed icon lookup per row, and nobody arrows through 300 entries.
-    readonly property var results: root.allResults.slice(0, 40)
+    readonly property var _appRows: {
+        const out = []
+        if (root.clipMode) return out
 
-    // The shell-command row, shown in explicit run mode or as the fallback
-    // when nothing matched. It is not part of `results`, so it gets its own
-    // index one past the end of the list.
-    readonly property bool showRunRow:
-        root.runCommand !== "" && (root.runMode || root.allResults.length === 0)
-    readonly property bool runRowSelected:
-        root.showRunRow && (root.runMode || root.selectedIndex >= root.results.length)
+        const run = root._row({
+            source: "run", key: "run", title: root.runCommand,
+            detail: "Run as a shell command", glyph: "$", hint: "Run",
+            payload: root.runCommand
+        })
+        if (root.runMode) return root.runCommand !== "" ? [run] : out
 
-    function activate() {
-        if (root.runRowSelected) {
-            Quickshell.execDetached(["sh", "-c", root.runCommand])
-            root.close()
+        if (calc.answer !== "")
+            out.push(root._row({
+                source: "calc", key: "calc", title: calc.answer,
+                detail: calc.expression + " =", glyph: "=", hint: "Copy",
+                payload: calc.answer
+            }))
+        for (let i = 0; i < root._found.rows.length; i++) out.push(root._found.rows[i])
+
+        // A query that matches no application also offers to run itself, so
+        // a typo'd app name and a deliberate command land in the same place.
+        // Not for arithmetic: Return on "2+2" before the answer is in must
+        // not run it as a command.
+        if (root.runCommand !== "" && calc.expression === ""
+                && (root._found.total === 0 || root._found.guessed))
+            out.push(run)
+        return out
+    }
+
+    readonly property var _clipIcons: ({ link: "link", file: "folder", image: "image" })
+    readonly property var _clipRows: {
+        if (!root.clipMode) return []
+        const needle = root.query.trim().toLowerCase()
+        const out = []
+        const all = ClipboardHistory.entries
+        for (let i = 0; i < all.length; i++) {
+            const e = all[i]
+            const image = e.kind === "image"
+            if (needle !== "" && !e.text.toLowerCase().includes(needle)
+                    && !(image && e.detail.toLowerCase().includes(needle)))
+                continue
+            out.push(root._row({
+                source: "clip", key: "clip:" + e.id,
+                title: e.text, detail: e.detail,
+                iconName: root._clipIcons[e.kind] || "notes",
+                thumbKey: e.thumbKey,
+                swatch: e.kind === "color" ? e.text.trim() : "",
+                tall: image && e.thumbKey !== "", wrap: !image,
+                removable: true, hint: "Copy", payload: e
+            }))
+        }
+        return out
+    }
+
+    readonly property var rows: root.clipMode ? root._clipRows : root._appRows
+
+    // A delete, a new filter or a late calculator answer can leave the
+    // selection past the end.
+    onRowsChanged: {
+        if (root.selectedIndex > root.rows.length - 1)
+            root.selectedIndex = Math.max(0, root.rows.length - 1)
+    }
+
+    // ── What the views say around the list ───────────────────────
+    readonly property string placeholder: root.clipMode
+        ? "Search clipboard history"
+        : "Search apps, calculate, or type > to run a command"
+
+    readonly property string countText: {
+        if (root.clipMode) {
+            const total = ClipboardHistory.entries.length
+            if (root.query.trim() !== "") return root.rows.length + " of " + total
+            return total + (total === 1 ? " item" : " items")
+        }
+        if (root.runMode) return "command"
+        const n = root._found.total + (calc.answer !== "" ? 1 : 0)
+        if (root.query.trim() === "") return n + (n === 1 ? " app" : " apps")
+        return n + (n === 1 ? " result" : " results")
+    }
+
+    // Two lines for the empty list: what is wrong, and a hint if there is one.
+    readonly property var emptyText: {
+        const q = root.query.trim()
+        if (q !== "" && !root.runMode) return ["Nothing matches “" + q + "”", ""]
+        if (root.clipMode) {
+            if (!ClipboardHistory.loaded) return ["Loading…", ""]
+            return ["Nothing copied yet", "Text and images you copy will show up here."]
+        }
+        if (root.runMode) return ["Type a command to run", ""]
+        return ["No applications found", ""]
+    }
+
+    // [key, what it does] pairs for the footer.
+    readonly property var hints: root.clipMode
+        ? [["↑↓", "select"], ["↵", "copy"], ["del", "delete"], ["tab", "apps"], ["esc", "close"]]
+        : [["↑↓", "select"], ["↵", "open"], [">", "command"], ["tab", "clipboard"], ["esc", "close"]]
+
+    // ── Acting on a row ──────────────────────────────────────────
+    // The question in the footer, or null: { text, confirmText, run, stay }.
+    // `confirmArmed` is which button Return presses. It starts on Cancel, so
+    // Return alone never restarts the machine or empties the history.
+    property var confirm: null
+    property bool confirmArmed: false
+
+    function ask(question) {
+        root.confirmArmed = false
+        root.confirm = question
+    }
+    function answer(yes) {
+        const q = root.confirm
+        root.confirm = null
+        if (!q || !yes) return
+        q.run()
+        if (!q.stay) root.close()
+    }
+
+    // Key of the row that was just copied. It shows "Copied" for a moment,
+    // then the panel closes.
+    property string copiedKey: ""
+    Timer {
+        id: closeTimer
+        interval: Material3.reduceMotion ? 120 : 380
+        onTriggered: root.close()
+    }
+    function _copied(row) {
+        root.copiedKey = row.key
+        closeTimer.restart()
+    }
+
+    // Desktop entries marked Terminal=true (btop, nvim…) are programs with
+    // no window of their own. `execute()` starts them without a terminal,
+    // so they run unseen and never appear; those get one here.
+    function _launch(entry) {
+        if (!entry.runInTerminal) {
+            entry.execute()
             return
         }
-        const entry = root.results[root.selectedIndex]
-        if (!entry) return
-        root.bumpUsage(entry)
-        entry.execute()
-        root.close()
+        const command = ["sh", "-c",
+            'for t in "$TERMINAL" alacritty kitty foot ghostty wezterm; do\n'
+            + '  [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 && exec "$t" -e "$@"\n'
+            + 'done', "sh"]
+        const args = entry.command
+        for (let i = 0; i < args.length; i++) command.push(args[i])
+        const context = { command: command }
+        if (entry.workingDirectory) context.workingDirectory = entry.workingDirectory
+        Quickshell.execDetached(context)
+    }
+
+    function activate(index) {
+        if (index !== undefined) root.selectedIndex = index
+        const row = root.rows[root.selectedIndex]
+        if (!row || root.copiedKey !== "" || root.confirm) return
+
+        if (row.source === "app") {
+            root.bumpUsage(row.payload)
+            root._launch(row.payload)
+            root.close()
+        } else if (row.source === "run") {
+            Quickshell.execDetached(["sh", "-c", row.payload])
+            root.close()
+        } else if (row.source === "calc") {
+            Quickshell.execDetached(["wl-copy", "--", row.payload])
+            root._copied(row)
+        } else if (row.source === "clip") {
+            ClipboardHistory.copy(row.payload)
+            root._copied(row)
+        } else if (row.source === "action") {
+            const action = row.payload
+            if (action.ask) {
+                root.ask({ text: action.ask, confirmText: action.confirmText, run: action.run })
+            } else {
+                action.run()
+                root.close()
+            }
+        }
+    }
+
+    function remove(index) {
+        const row = root.rows[index !== undefined ? index : root.selectedIndex]
+        if (!row || !row.removable || root.copiedKey !== "" || root.confirm) return
+        ClipboardHistory.remove(row.payload)
+    }
+
+    function askWipe() {
+        const n = ClipboardHistory.entries.length
+        if (n === 0 || root.copiedKey !== "") return
+        root.ask({
+            text: "Delete all " + n + (n === 1 ? " item?" : " items?") + " This cannot be undone.",
+            confirmText: "Delete all",
+            run: () => ClipboardHistory.wipe(),
+            // Stays open, on the now-empty list.
+            stay: true
+        })
     }
 
     function step(delta) {
-        const count = root.results.length + (root.showRunRow ? 1 : 0)
+        const count = root.rows.length
         if (count === 0) return
         root.selectedIndex = (root.selectedIndex + delta + count) % count
-        if (root.editorial) spotlight.ensureVisible(root.selectedIndex)
-        else list.positionViewAtIndex(
-            Math.min(root.selectedIndex, root.results.length - 1),
-            ListView.Contain)
+    }
+    // Like step, but stops at the ends instead of wrapping.
+    function jump(delta) {
+        const last = root.rows.length - 1
+        if (last < 0) return
+        root.selectedIndex = Math.max(0, Math.min(last, root.selectedIndex + delta))
     }
 
-    IpcHandler {
-        target: "launcher"
-        function toggle(): void { root.toggle() }
-        function open(): void { root.open() }
-        function close(): void { root.close() }
+    // Every key the search field gets comes through here first, so both
+    // views behave the same. `field` is the TextInput, for the keys that
+    // mean one thing while editing text and another when there is none.
+    function handleKey(event, field) {
+        const key = event.key
+        const ctrl = !!(event.modifiers & Qt.ControlModifier)
+        const shift = !!(event.modifiers & Qt.ShiftModifier)
+        const enter = key === Qt.Key_Return || key === Qt.Key_Enter
+
+        // A question is up: the keys answer it and nothing else happens.
+        if (root.confirm) {
+            if (key === Qt.Key_Escape) root.answer(false)
+            else if (enter) root.answer(root.confirmArmed)
+            else if (key === Qt.Key_Tab || key === Qt.Key_Backtab
+                    || key === Qt.Key_Left || key === Qt.Key_Right)
+                root.confirmArmed = !root.confirmArmed
+            event.accepted = true
+            return
+        }
+
+        let used = true
+        if (key === Qt.Key_Escape) root.close()
+        else if (enter) root.activate()
+        else if (key === Qt.Key_Down || (ctrl && (key === Qt.Key_N || key === Qt.Key_J))) root.step(1)
+        else if (key === Qt.Key_Up || (ctrl && (key === Qt.Key_P || key === Qt.Key_K))) root.step(-1)
+        else if (key === Qt.Key_PageDown) root.jump(6)
+        else if (key === Qt.Key_PageUp) root.jump(-6)
+        else if (key === Qt.Key_Tab || key === Qt.Key_Backtab)
+            root.setMode(root.clipMode ? "apps" : "clipboard")
+        else if (ctrl && key === Qt.Key_1) root.setMode("apps")
+        else if (ctrl && key === Qt.Key_2) root.setMode("clipboard")
+        else if (key === Qt.Key_Home || key === Qt.Key_End) {
+            // With text in the field these move the cursor, as they should;
+            // with Ctrl, or an empty field, they go to the ends of the list.
+            if (ctrl || field.text === "") root.jump(key === Qt.Key_Home ? -root.rows.length : root.rows.length)
+            else used = false
+        } else if (key === Qt.Key_Delete && root.clipMode) {
+            if (ctrl && shift) {
+                root.askWipe()
+            } else if (!shift && (field.cursorPosition < field.text.length || field.selectedText !== "")) {
+                // Plain Delete still edits the search text while there is
+                // something to the right of the cursor.
+                used = false
+            } else if (!event.isAutoRepeat) {
+                // Never on key repeat: holding the key down must not eat
+                // through the history.
+                root.remove()
+            }
+        } else {
+            used = false
+        }
+        if (used) event.accepted = true
     }
 
-    // ── Scrim ────────────────────────────────────────────────────
+    // ── Views ────────────────────────────────────────────────────
     Spotlight {
         id: spotlight
         launcher: root
         visible: root.editorial
     }
 
+    // Scrim for the console panel.
     Rectangle {
         anchors.fill: parent
         visible: !root.editorial
@@ -257,6 +568,9 @@ PanelWindow {
     }
 
     // ── Console panel ────────────────────────────────────────────
+    // Framed as a command console rather than a menu: a bracketed panel with
+    // a `▸` prompt, a live count in the header, and key hints along the
+    // bottom edge. Text only: clipboard images are listed, not previewed.
     Item {
         id: panelWrap
         visible: !root.editorial
@@ -286,6 +600,10 @@ PanelWindow {
             radius: Material3.shapeSM
             border.width: 1
             border.color: Material3.withAlpha(Material3.primary, 0.4)
+
+            // Clicks on the panel's own blank areas stop here instead of
+            // reaching the scrim and closing it.
+            MouseArea { anchors.fill: parent }
 
             // Corner brackets, same reticle framing as the bar and the
             // confirmation dialog.
@@ -335,7 +653,8 @@ PanelWindow {
                         anchors.left: parent.left
                         anchors.leftMargin: 18
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.runMode ? "sys://exec" : "sys://apps"
+                        text: root.clipMode ? "sys://clipboard"
+                            : root.runMode ? "sys://exec" : "sys://apps"
                         color: Material3.on.surfaceVariant
                         font.family: Material3.fontFamilyMono
                         font.pixelSize: Material3.labelSize
@@ -346,9 +665,7 @@ PanelWindow {
                         anchors.right: parent.right
                         anchors.rightMargin: 18
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.runMode
-                            ? "[ SHELL ]"
-                            : "[ " + root.allResults.length + " ]"
+                        text: "[ " + root.countText.toUpperCase() + " ]"
                         color: Material3.tertiary
                         font.family: Material3.fontFamilyMono
                         font.pixelSize: Material3.labelSize
@@ -418,12 +735,19 @@ PanelWindow {
                             root.selectedIndex = 0
                         }
 
-                        Keys.onDownPressed: root.step(1)
-                        Keys.onUpPressed: root.step(-1)
-                        Keys.onEscapePressed: root.close()
-                        Keys.onReturnPressed: root.activate()
-                        Keys.onEnterPressed: root.activate()
-                        Keys.onTabPressed: root.step(1)
+                        Keys.onPressed: (event) => root.handleKey(event, input)
+
+                        Connections {
+                            target: root
+                            enabled: !root.editorial
+                            function onInputReset() {
+                                input.text = ""
+                                input.forceActiveFocus()
+                            }
+                            function onSelectedIndexChanged() {
+                                list.positionViewAtIndex(root.selectedIndex, ListView.Contain)
+                            }
+                        }
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -432,7 +756,7 @@ PanelWindow {
                             // otherwise overprints the first character.
                             anchors.leftMargin: 15
                             visible: input.text === ""
-                            text: "search applications…  ( > for a command )"
+                            text: root.placeholder.toLowerCase() + "…"
                             color: Material3.withAlpha(Material3.on.surfaceVariant, 0.7)
                             font.family: Material3.fontFamilyMono
                             font.pixelSize: Material3.bodySize
@@ -444,17 +768,17 @@ PanelWindow {
                     width: parent.width
                     height: 1
                     color: Material3.outlineVariant
-                    visible: list.height > 0 || root.showRunRow
+                    visible: list.height > 0
                 }
 
-                // ── Results ──────────────────────────────────────
+                // ── Rows ─────────────────────────────────────────
                 ListView {
                     id: list
                     width: parent.width
-                    height: Math.min(360, contentHeight)
+                    height: Math.min(364, contentHeight)
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
-                    model: root.results
+                    model: root.rows
 
                     // One highlight for the whole list, flowing between rows
                     // instead of each row lighting up on its own. It lives in
@@ -468,7 +792,7 @@ PanelWindow {
                     }
                     Rectangle {
                         parent: list.contentItem
-                        visible: !root.runRowSelected && root.results.length > 0
+                        visible: root.rows.length > 0
                         x: 6
                         width: list.width - 12
                         y: hlSpan.a
@@ -492,33 +816,17 @@ PanelWindow {
                         required property int index
 
                         width: list.width
-                        name: modelData.name || ""
-                        detail: modelData.genericName || modelData.comment || ""
+                        name: modelData.title
+                        detail: modelData.detail
                         iconSource: modelData.icon
-                            ? Quickshell.iconPath(modelData.icon, true) : ""
-                        selected: !root.runRowSelected && root.selectedIndex === index
+                        glyph: modelData.glyph !== "" ? modelData.glyph
+                            : modelData.source === "clip" ? "¶" : ""
+                        hint: root.copiedKey === modelData.key ? "✓ COPIED"
+                            : "↵ " + modelData.hint.toUpperCase()
+                        selected: root.selectedIndex === index
                         ownHighlight: false
 
-                        onActivated: {
-                            root.selectedIndex = index
-                            root.activate()
-                        }
-                    }
-                }
-
-                // ── Shell-command row ────────────────────────────
-                ResultRow {
-                    width: parent.width
-                    visible: root.showRunRow
-                    height: visible ? implicitHeight : 0
-
-                    glyph: "$"
-                    name: root.runCommand
-                    detail: "Run as a shell command"
-                    selected: root.runRowSelected
-                    onActivated: {
-                        root.selectedIndex = root.results.length
-                        root.activate()
+                        onActivated: root.activate(index)
                     }
                 }
 
@@ -526,13 +834,11 @@ PanelWindow {
                 Item {
                     width: parent.width
                     height: visible ? 56 : 0
-                    visible: root.allResults.length === 0 && !root.showRunRow
+                    visible: root.rows.length === 0
 
                     Text {
                         anchors.centerIn: parent
-                        text: root.query === ""
-                            ? "no applications found"
-                            : "no match for \"" + root.query + "\""
+                        text: root.emptyText[0].toLowerCase()
                         color: Material3.on.surfaceVariant
                         font.family: Material3.fontFamilyMono
                         font.pixelSize: Material3.labelSize
@@ -545,7 +851,7 @@ PanelWindow {
                     color: Material3.outlineVariant
                 }
 
-                // ── Key hints ────────────────────────────────────
+                // ── Key hints, or the question ───────────────────
                 Item {
                     width: parent.width
                     height: 28
@@ -553,9 +859,24 @@ PanelWindow {
                     Text {
                         anchors.left: parent.left
                         anchors.leftMargin: 18
+                        anchors.right: parent.right
+                        anchors.rightMargin: 18
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "↑↓ select   ↵ launch   esc close"
-                        color: Material3.withAlpha(Material3.on.surfaceVariant, 0.65)
+                        elide: Text.ElideRight
+                        text: {
+                            if (root.confirm) {
+                                const no = root.confirmArmed ? "  cancel  " : "[ CANCEL ]"
+                                const yes = root.confirmArmed
+                                    ? "[ " + root.confirm.confirmText.toUpperCase() + " ]"
+                                    : "  " + root.confirm.confirmText.toLowerCase() + "  "
+                                return root.confirm.text + "  " + no + " " + yes + "  tab ↵"
+                            }
+                            let out = root.hints.map(h => h[0] + " " + h[1]).join("   ")
+                            if (root.clipMode) out += "   ctrl+shift+del clear all"
+                            return out
+                        }
+                        color: root.confirm ? Material3.on.surface
+                            : Material3.withAlpha(Material3.on.surfaceVariant, 0.65)
                         font.family: Material3.fontFamilyMono
                         font.pixelSize: Material3.labelSize
                         font.letterSpacing: 1.0

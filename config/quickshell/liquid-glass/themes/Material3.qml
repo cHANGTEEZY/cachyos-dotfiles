@@ -211,6 +211,15 @@ Singleton {
     readonly property var _effects: preset && preset.effects ? preset.effects : ({})
     readonly property bool chromeEdges: !!_effects.chromeEdges
 
+    // Fill for the glass cards that hang from the menu bar (see
+    // components/Glass). Thin enough that Hyprland's blur of what is behind
+    // shows through, and dark in light mode too, since their text is white:
+    // the same glass as the dock.
+    readonly property color glassTint: darkMode
+        ? withAlpha(surfaceContainer, 0.66)
+        : Qt.rgba(0.11, 0.11, 0.13, 0.8)
+    readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.14)
+
     // Mutable user-tunable shape/motion overrides — exposed (and edited)
     // from the Control Center's Appearance → "Shape & motion" controls.
     // `reduceMotion` is a global hint consumers can check to skip/shorten
@@ -567,6 +576,15 @@ Singleton {
         palette:             "\ue40a",
         straighten:          "\ue41c",
         font_download:       "\ue167",
+
+        // Clipboard
+        content_paste:       "\ue14f",
+        content_copy:        "\ue14d",
+        delete:              "\ue872",
+        link:                "\ue157",
+        image:               "\ue3f4",
+        notes:               "\ue26c",
+        folder:              "\ue2c7",
     })
 
     // Lucide codepoints for the same names as `icons` above.
@@ -676,6 +694,13 @@ Singleton {
         palette: "\ue1dc",
         straighten: "\ue14e",
         font_download: "\ue197",
+        content_paste: "\ue089",
+        content_copy: "\ue0a2",
+        delete: "\ue18d",
+        link: "\ue107",
+        image: "\ue0f9",
+        notes: "\ue3ee",
+        folder: "\ue0dc",
     })
 
     function icon(name) {

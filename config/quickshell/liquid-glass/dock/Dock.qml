@@ -12,11 +12,12 @@ import "../services"
 import "../themes"
 
 // The editorial dock: a small glass capsule at the bottom of the screen.
-//   rest  - workspaces, time and status.
-//   peek  - on hover it widens, and CPU, memory, network speed and the
-//           window title slide through it as a marquee.
-//   open  - on click it grows, like the Dynamic Island, into the panel
-//           (DockPanel). Moving the pointer away shrinks it back.
+//   rest  - the pinned and running apps, and the bin. Icons swell under
+//           the pointer and push their neighbours apart, the one under it
+//           shows its name, and an app that is starting bounces.
+//   peek  - a little larger (over IPC only).
+//   open  - it grows, like the Dynamic Island, into the panel (DockPanel).
+//           Moving the pointer away shrinks it back.
 // The window is tall enough for the open panel, but only the capsule takes
 // input (`mask`), so everything around it stays clickable.
 PanelWindow {
@@ -185,8 +186,14 @@ PanelWindow {
                 focused: running[i].focused
             })
         }
+        // Hyprland reports every event, and most change nothing here. Leaving
+        // the list alone then keeps the icons from being rebuilt.
+        const signature = JSON.stringify(items)
+        if (signature === _appsSignature) return
+        _appsSignature = signature
         dockApps = items
     }
+    property string _appsSignature: ""
     function activateApp(app) {
         const tops = Hyprland.toplevels ? Hyprland.toplevels.values : []
         let fallback = null
@@ -204,7 +211,123 @@ PanelWindow {
             return
         }
         const entry = entryForId(app.entryId)
-        if (entry) entry.execute()
+        if (!entry) return
+        entry.execute()
+        dock.bounce(app)
+    }
+
+    // ── Magnification ────────────────────────────────────────
+    // Icons near the pointer swell and take more room, so their neighbours
+    // move apart and the capsule widens. Sizes come from where each icon
+    // sits at rest and from the pointer's distance to the capsule's centre,
+    // which does not move as the capsule widens; the layout the swelling
+    // produces never feeds back into it.
+    readonly property int iconSize: 36
+    readonly property int iconSlot: 52
+    readonly property int iconGap: 2
+    readonly property int separatorWidth: 14
+    readonly property real magnifyPeak: 1.55
+    // How far from the pointer an icon still swells.
+    readonly property real magnifyReach: 150
+    // The size icons are drawn at; they are scaled down from it.
+    readonly property int iconMax: Math.ceil(iconSize * magnifyPeak)
+
+    // The pointer's x from the capsule's centre, kept after it leaves so the
+    // icons settle where they were.
+    property real pointerX: 0
+    readonly property bool pointerIn: dockHover.hovered && dock.mode === "rest" && !dock.lent
+    property real magnify: pointerIn ? 1 : 0
+    Behavior on magnify { NumberAnimation { duration: Material3.durationLong; easing.type: Easing.OutCubic } }
+
+    // Slots are the apps in order, then the bin. Centre of slot `i` at rest,
+    // from the row's centre.
+    function restCentre(i) {
+        const n = dockApps.length
+        const rowWidth = n * (iconSlot + iconGap) + separatorWidth + iconGap + iconSlot
+        const left = i * (iconSlot + iconGap) + (i === n ? separatorWidth + iconGap : 0)
+        return left + iconSlot / 2 - rowWidth / 2
+    }
+    // How much slot `i` is magnified: 1 at rest, `magnifyPeak` under the
+    // pointer, easing off along a cosine to nothing at `magnifyReach`.
+    function growAt(i) {
+        if (magnify <= 0) return 1
+        const d = Math.abs(pointerX - restCentre(i))
+        if (d >= magnifyReach) return 1
+        return 1 + (magnifyPeak - 1) * magnify * 0.5 * (1 + Math.cos(Math.PI * d / magnifyReach))
+    }
+    // Where every slot ends up: { spans: [{ left, width }], extra }, `left`
+    // from the row's centre and `extra` the width the swelling adds.
+    readonly property var grown: {
+        const n = dockApps.length
+        const widths = []
+        let extra = 0
+        for (let i = 0; i <= n; i++) {
+            const more = iconSize * (growAt(i) - 1)
+            widths.push(iconSlot + more)
+            extra += more
+        }
+        let x = -(n * (iconSlot + iconGap) + separatorWidth + iconGap + iconSlot + extra) / 2
+        const spans = []
+        for (let i = 0; i <= n; i++) {
+            if (i === n) x += separatorWidth + iconGap
+            spans.push({ left: x, width: widths[i] })
+            x += widths[i] + iconGap
+        }
+        return { spans: spans, extra: extra }
+    }
+    // The slot under the pointer, or -1.
+    readonly property int hoveredSlot: {
+        if (!pointerIn) return -1
+        const spans = grown.spans
+        for (let i = 0; i < spans.length; i++) {
+            if (pointerX >= spans[i].left - iconGap / 2 && pointerX < spans[i].left + spans[i].width + iconGap / 2) return i
+        }
+        return -1
+    }
+    readonly property string hoveredName: hoveredSlot < 0 ? ""
+        : hoveredSlot >= dockApps.length ? "Trash"
+        : dockApps[hoveredSlot].name
+    // What the name label shows and where; both outlast the hover so the
+    // label can fade out in place.
+    property string labelText: ""
+    property real labelCentre: 0
+    function _placeLabel() {
+        if (hoveredSlot < 0 || hoveredSlot >= grown.spans.length) return
+        const span = grown.spans[hoveredSlot]
+        labelText = hoveredName
+        labelCentre = span.left + span.width / 2
+    }
+    onHoveredSlotChanged: _placeLabel()
+    onGrownChanged: _placeLabel()
+
+    // ── Launch bounce ────────────────────────────────────────
+    // An app started from the dock hops until its window is up, three times
+    // at most. Kept here, by desktop entry, because the icons are rebuilt
+    // when the app list changes, which is exactly what a launch does.
+    property string bounceId: ""
+    property real bounceLift: 0
+    property int _hops: 0
+    function entryRunning(id) {
+        for (let i = 0; i < dockApps.length; i++) {
+            if (dockApps[i].entryId === id && dockApps[i].running) return true
+        }
+        return false
+    }
+    function bounce(app) {
+        if (Material3.reduceMotion || !app.entryId) return
+        bounceId = app.entryId
+        _hops = 0
+        hop.restart()
+    }
+    SequentialAnimation {
+        id: hop
+        NumberAnimation { target: dock; property: "bounceLift"; to: 14; duration: 170; easing.type: Easing.OutQuad }
+        NumberAnimation { target: dock; property: "bounceLift"; to: 0; duration: 190; easing.type: Easing.InQuad }
+        onFinished: {
+            dock._hops += 1
+            if (dock._hops < 3 && !dock.entryRunning(dock.bounceId)) hop.restart()
+            else dock.bounceId = ""
+        }
     }
     Timer {
         id: appRefresh
@@ -236,11 +359,12 @@ PanelWindow {
     // Peek grows a little in both directions; the stats then slide through
     // the marquee rather than the capsule stretching to fit them all. The
     // rest width is fixed from the rest content alone, so it doesn't creep
-    // while the marquee collapses.
+    // while the marquee collapses. Magnified icons widen the capsule, but not
+    // `restW`, which the spotlight launcher takes as the capsule's size.
     readonly property real restW: restRow.restWidth + 36
     readonly property real targetW: mode === "open" ? Math.min(780, screenW * 0.56)
                                   : mode === "peek" ? Math.min(restW + 240, 520)
-                                  : restW
+                                  : restW + grown.extra
     readonly property real targetH: mode === "open" ? panel.implicitHeight
                                   : mode === "peek" ? restHeight + 10 : restHeight
 
@@ -341,138 +465,10 @@ PanelWindow {
             property real radius: capsule.radius
             // One light for the whole drop: the chrome edge's.
             property real angle: capEdge.angle
-            property real strength: (capEdge.hovered ? 1.0 : 0.6)
+            property real strength: (capEdge.hovered || dock.pointerIn ? 1.0 : 0.6)
                                     * (dock.mode === "open" ? 0.6 : 1.0)
                                     * (Material3.darkMode ? 1.0 : 0.6)
             Behavior on strength { NumberAnimation { duration: Material3.durationLong; easing.type: Easing.OutCubic } }
-        }
-
-        // ── Capsule face (rest and peek) ─────────────────────────
-        Item {
-            id: face
-            anchors.fill: parent
-            opacity: dock.mode === "open" || dock.lent ? 0 : 1
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: dock.mode === "open" ? 120 : 260 } }
-
-            Row {
-                id: restRow
-                anchors.centerIn: parent
-                spacing: 2
-                readonly property real pointerX: dockHover.hovered ? dockHover.point.position.x : -999
-
-                HoverHandler { id: dockHover }
-
-                Repeater {
-                    model: dock.dockApps
-                    delegate: Item {
-                        id: appIcon
-                        required property var modelData
-                        width: 52
-                        height: 58
-                        readonly property real grow: {
-                            const dist = Math.abs(restRow.pointerX - (appIcon.x + appIcon.width / 2))
-                            if (restRow.pointerX < 0) return 1
-                            return Math.max(1, 1.38 - dist / 170)
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 40
-                            height: 40
-                            radius: 10
-                            color: Material3.on.surface
-                            opacity: iconHover.hovered ? 0.08 : 0
-                        }
-
-                        Item {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 12
-                            width: 36
-                            height: 36
-                            transform: Scale {
-                                origin.x: 18
-                                origin.y: 36
-                                xScale: appIcon.grow
-                                yScale: appIcon.grow
-                            }
-
-                            IconImage {
-                                anchors.fill: parent
-                                visible: modelData.icon !== ""
-                                source: modelData.icon !== "" ? Quickshell.iconPath(modelData.icon, true) : ""
-                                asynchronous: true
-                                mipmap: true
-                            }
-                            Text {
-                                anchors.centerIn: parent
-                                visible: modelData.icon === ""
-                                text: (modelData.name || "?").charAt(0).toUpperCase()
-                                color: Material3.on.surface
-                                font.family: Material3.fontFamily
-                                font.pixelSize: 16
-                                font.weight: Font.Medium
-                            }
-                        }
-
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 4
-                            width: modelData.focused ? 12 : 4
-                            height: 4
-                            radius: 2
-                            visible: modelData.running
-                            color: Material3.on.surface
-                            opacity: modelData.focused ? 0.9 : 0.45
-                        }
-
-                        HoverHandler { id: iconHover }
-                        TapHandler { onTapped: dock.activateApp(modelData) }
-                    }
-                }
-
-                Item {
-                    width: 14
-                    height: 58
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 1
-                        height: 28
-                        color: Material3.outlineVariant
-                    }
-                }
-
-                Item {
-                    id: trashIcon
-                    width: 52
-                    height: 58
-                    readonly property real grow: {
-                        const dist = Math.abs(restRow.pointerX - (trashIcon.x + trashIcon.width / 2))
-                        if (restRow.pointerX < 0) return 1
-                        return Math.max(1, 1.38 - dist / 170)
-                    }
-                    IconImage {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 12
-                        width: 36 * trashIcon.grow
-                        height: width
-                        source: "file://" + dock.trashIconPath
-                        asynchronous: true
-                        mipmap: true
-                    }
-                    HoverHandler { id: trashHover }
-                    TapHandler {
-                        onTapped: Quickshell.execDetached(["dolphin", "trash:/"])
-                    }
-                }
-
-                // Count the bin in by hand. implicitWidth was settling short, so the
-                // capsule clipped the last slot and nothing could sit at the end.
-                readonly property real restWidth: dock.dockApps.length * 54 + 14 + 56 + 32
-            }
         }
 
         // ── Panel (open) ─────────────────────────────────────────
@@ -497,6 +493,155 @@ PanelWindow {
             restIntensity: 0.35
             hoverIntensity: 0.7
             bandScale: dock.mode === "open" ? 1 : 0.6
+        }
+    }
+
+    // ── Capsule face (rest and peek) ─────────────────────────
+    // Over the capsule rather than inside it: the capsule clips, and an icon
+    // that is magnified or bouncing rises past its top edge.
+    Item {
+        id: face
+        anchors.fill: capsule
+        opacity: dock.mode === "open" || dock.lent ? 0 : 1
+        visible: opacity > 0 && !dock.lent
+        Behavior on opacity { NumberAnimation { duration: dock.mode === "open" ? 120 : 260 } }
+
+        HoverHandler {
+            id: dockHover
+            onPointChanged: if (hovered) dock.pointerX = point.scenePosition.x - (capsule.x + capsule.width / 2)
+        }
+
+        Row {
+            id: restRow
+            anchors.centerIn: parent
+            spacing: dock.iconGap
+
+            Repeater {
+                model: dock.dockApps
+                delegate: Item {
+                    id: appIcon
+                    required property var modelData
+                    required property int index
+                    readonly property real grow: dock.growAt(index)
+                    readonly property bool bouncing: modelData.entryId !== "" && modelData.entryId === dock.bounceId
+                    width: dock.iconSlot + dock.iconSize * (grow - 1)
+                    height: 58
+
+                    // Drawn at the largest size it reaches and scaled down
+                    // from there, so growing neither reloads nor blurs it.
+                    Item {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 12 + (appIcon.bouncing ? dock.bounceLift : 0)
+                        width: dock.iconMax
+                        height: dock.iconMax
+                        transformOrigin: Item.Bottom
+                        scale: dock.iconSize / dock.iconMax * appIcon.grow
+
+                        IconImage {
+                            anchors.fill: parent
+                            visible: modelData.icon !== ""
+                            source: modelData.icon !== "" ? Quickshell.iconPath(modelData.icon, true) : ""
+                            asynchronous: true
+                            mipmap: true
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            visible: modelData.icon === ""
+                            text: (modelData.name || "?").charAt(0).toUpperCase()
+                            color: Material3.on.surface
+                            font.family: Material3.fontFamily
+                            font.pixelSize: 25
+                            font.weight: Font.Medium
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 4
+                        width: modelData.focused ? 12 : 4
+                        height: 4
+                        radius: 2
+                        visible: modelData.running
+                        color: Material3.on.surface
+                        opacity: modelData.focused ? 0.9 : 0.45
+                    }
+
+                    TapHandler { onTapped: dock.activateApp(modelData) }
+                }
+            }
+
+            Item {
+                width: dock.separatorWidth
+                height: 58
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 1
+                    height: 28
+                    color: Material3.outlineVariant
+                }
+            }
+
+            Item {
+                id: trashIcon
+                readonly property real grow: dock.growAt(dock.dockApps.length)
+                width: dock.iconSlot + dock.iconSize * (grow - 1)
+                height: 58
+
+                IconImage {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 12
+                    width: dock.iconMax
+                    height: dock.iconMax
+                    transformOrigin: Item.Bottom
+                    scale: dock.iconSize / dock.iconMax * trashIcon.grow
+                    source: "file://" + dock.trashIconPath
+                    asynchronous: true
+                    mipmap: true
+                }
+                TapHandler {
+                    onTapped: Quickshell.execDetached(["dolphin", "trash:/"])
+                }
+            }
+
+            // Count the bin in by hand. implicitWidth was settling short, so the
+            // capsule clipped the last slot and nothing could sit at the end.
+            readonly property real restWidth: dock.dockApps.length * 54 + 14 + 56 + 32
+        }
+    }
+
+    // The name of the icon under the pointer, in a small glass pill above it.
+    Rectangle {
+        id: nameLabel
+        readonly property bool shown: dock.hoveredName !== "" && dock.bounceId === ""
+        x: Math.max(8, Math.min(dock.width - width - 8,
+            capsule.x + capsule.width / 2 + dock.labelCentre - width / 2))
+        y: capsule.y - height - 14
+        width: nameText.implicitWidth + 26
+        height: 28
+        radius: height / 2
+        color: Material3.glassTint
+        border.width: 1
+        border.color: Material3.glassBorder
+        opacity: shown ? 1 : 0
+        // Gone at once when the launcher takes the capsule away.
+        visible: opacity > 0.01 && !dock.lent
+        Behavior on opacity { NumberAnimation { duration: Material3.durationMedium } }
+
+        // No refraction: that would capture the screen for as long as the
+        // pointer rests on the dock. The blur behind is Hyprland's.
+        Glass { screen: dock.screen; strength: 0; light: 0.5 }
+
+        Text {
+            id: nameText
+            anchors.centerIn: parent
+            text: dock.labelText
+            color: "#f5f5f7"
+            font.family: Material3.fontFamily
+            font.pixelSize: 12
+            font.weight: Font.Medium
         }
     }
 

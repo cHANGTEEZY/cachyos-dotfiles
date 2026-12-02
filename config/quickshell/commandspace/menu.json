@@ -14,7 +14,7 @@
   {"id": "trigger.screenshot.region", "icon": "󰹑", "label": "Screenshot Region", "aliases": ["capture", "screenshot"], "exec": "grim -g \"$(slurp)\" - | wl-copy"},
   {"id": "trigger.screenshot.monitor", "icon": "󰍹", "label": "Screenshot Monitor", "exec": "grim -o \"$(hyprctl activeworkspace -j | jq -r .monitor)\" - | wl-copy"},
   {"id": "trigger.color", "icon": "󰏘", "label": "Color Picker", "exec": "hyprpicker -a -n"},
-  {"id": "trigger.clipboard", "icon": "󰅍", "label": "Clipboard", "exec": "cliphist list | rofi -dmenu -p '' | cliphist decode | wl-copy"},
+  {"id": "trigger.clipboard", "icon": "󰅍", "label": "Clipboard", "exec": "qs -c liquid-glass ipc call clipboard open"},
   {"id": "trigger.emoji", "icon": "󰞅", "label": "Emoji", "exec": "rofi -show emoji"},
   {"id": "trigger.notification", "icon": "󰂚", "label": "Last Notification", "exec": "dunstctl history-pop"},
 

@@ -4,11 +4,12 @@ import Quickshell.Widgets
 import "../components"
 import "../themes"
 
-// One launcher result: an application, or the shell-command fallback.
+// One row of the console launcher: an application, an action, a clipboard
+// entry, or the shell-command fallback.
 //
 // The selected row is the only one with any fill, a lit leading edge, and a
-// visible `↵ RUN` — everything else stays flat, so a full list reads as a
-// list and the selection is unmistakable from across the screen.
+// visible hint (`↵ OPEN`) — everything else stays flat, so a full list reads
+// as a list and the selection is unmistakable from across the screen.
 Item {
     id: root
 
@@ -17,6 +18,8 @@ Item {
     property string iconSource: ""
     // Typographic stand-in when there is no app icon (the command row).
     property string glyph: ""
+    // Shown on the selected row: what Return does to it.
+    property string hint: "↵ RUN"
     property bool selected: false
     // Rows inside the results list leave the selection fill to the list's
     // shared liquid highlight; a standalone row draws its own.
@@ -116,7 +119,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 18
         anchors.verticalCenter: parent.verticalCenter
-        text: "↵ RUN"
+        text: root.hint
         color: Material3.primary
         font.family: Material3.fontFamilyMono
         font.pixelSize: Material3.labelSize

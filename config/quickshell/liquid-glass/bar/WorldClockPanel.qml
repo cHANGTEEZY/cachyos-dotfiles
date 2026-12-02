@@ -17,6 +17,13 @@ PanelWindow {
     property real topOffset: 38
     signal closeRequested()
 
+    // How far open the card is, 0..1. It grows out of the date and fades in,
+    // and the window stays up until it has gone back.
+    property real show: open ? 1 : 0
+    Behavior on show {
+        NumberAnimation { duration: Material3.durationMedium; easing.type: Easing.OutCubic }
+    }
+
     property bool adding: false
     readonly property var matches: adding ? WorldClock.search(addField.text) : []
     readonly property bool comparing: WorldClock.compareAt !== ""
@@ -62,7 +69,7 @@ PanelWindow {
         }
     }
 
-    visible: open
+    visible: show > 0.01
     anchors.top: true
     anchors.left: true
     anchors.right: true
@@ -153,11 +160,14 @@ PanelWindow {
         width: 340
         height: body.implicitHeight + 28
         radius: 20
-        color: Material3.darkMode
-            ? Material3.withAlpha(Material3.surfaceContainer, 0.86)
-            : Qt.rgba(0.11, 0.11, 0.13, 0.92)
+        color: Material3.glassTint
         border.width: 1
-        border.color: Material3.withAlpha(Material3.outlineVariant, 0.45)
+        border.color: Material3.glassBorder
+        opacity: panel.show
+        scale: 0.94 + 0.06 * panel.show
+        transformOrigin: Item.TopRight
+
+        Glass { screen: panel.screen; follow: panel.show }
 
         // Keys typed into either field pass through here on their way up.
         focus: true
