@@ -11,3 +11,5 @@ singleton ShellState 1.0 ShellState.qml
 singleton RemoteNotifications 1.0 RemoteNotifications.qml
 singleton Wallpaper 1.0 Wallpaper.qml
 singleton WorldClock 1.0 WorldClock.qml
+singleton ClipboardHistory 1.0 ClipboardHistory.qml
+singleton Session 1.0 Session.qml

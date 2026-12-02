@@ -56,6 +56,7 @@ def directional(disp, args):
 
 # Recognisable programs inside long shell one-liners.
 PROGRAM_HINTS = [
+    ("ipc call clipboard", "Clipboard history"),
     ("grim", "Screenshot to clipboard"),
     ("slurp", "Screenshot to clipboard"),
     ("hyprlock", "Lock screen"),

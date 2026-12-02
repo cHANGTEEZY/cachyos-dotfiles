@@ -15,6 +15,10 @@ Rectangle {
     id: menu
 
     property string mode: ""
+    // The screen the menu is on, for the glass.
+    property var screen: null
+    // How far open the menu is, 0..1: the bar scales and fades it with this.
+    property real show: 1
     signal dismiss()
 
     // The shell's settings window. Joining a secured Wi-Fi network happens
@@ -33,11 +37,11 @@ Rectangle {
     width: 300
     height: loader.item ? loader.item.implicitHeight + 16 : 0
     radius: 14
-    color: Material3.darkMode
-        ? Material3.withAlpha(Material3.surfaceContainer, 0.86)
-        : Qt.rgba(0.11, 0.11, 0.13, 0.92)
+    color: Material3.glassTint
     border.width: 1
-    border.color: Material3.withAlpha(Material3.outlineVariant, 0.45)
+    border.color: Material3.glassBorder
+
+    Glass { screen: menu.screen; follow: menu.show }
 
     // Clicks on the menu stay on the menu; the window behind it closes it.
     MouseArea { anchors.fill: parent }

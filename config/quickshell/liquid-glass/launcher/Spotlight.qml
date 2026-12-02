@@ -11,8 +11,9 @@ import "../themes"
 // was, then springs up to the centre of the screen and opens into the search
 // panel. Closing runs the same motion back down and hands the capsule back.
 //
-// Search, ranking and launching live in Launcher.qml (`launcher`); this file
-// is only the look and the motion.
+// What is listed, and what Return, Delete and the other keys do, lives in
+// Launcher.qml (`launcher`); this file is only the look and the motion. The
+// two chips beside the search field switch between its modes.
 Item {
     id: spot
 
@@ -33,7 +34,7 @@ Item {
     property real dockMargin: 14
 
     readonly property real openW: Math.min(640, width - 64)
-    // Panel height follows the result count on its own spring.
+    // Panel height follows the row count on its own spring.
     property real openH: Math.min(content.implicitHeight, height * 0.7)
     Behavior on openH {
         enabled: spot.p > 0.98
@@ -57,9 +58,6 @@ Item {
         closeAnim.stop()
         if (Material3.reduceMotion) morph = 1
         else morphAnim.restart()
-        input.text = ""
-        list.positionViewAtBeginning()
-        input.forceActiveFocus()
     }
 
     function closeToDock() {
@@ -74,8 +72,37 @@ Item {
             ShellState.spotlightScreen = ""
     }
 
-    function ensureVisible(i) {
-        list.positionViewAtIndex(Math.min(i, list.count - 1), ListView.Contain)
+    // Rows differ in height: an image has a thumbnail, copied text has two
+    // lines. `offsets` is the top of every row plus the bottom of the last,
+    // which is where the highlight goes.
+    function rowHeight(r) { return r.tall ? 76 : r.wrap ? 56 : 50 }
+    readonly property var offsets: {
+        const out = [0]
+        let y = 0
+        const rows = launcher.rows
+        for (let i = 0; i < rows.length; i++) {
+            y += spot.rowHeight(rows[i])
+            out.push(y)
+        }
+        return out
+    }
+
+    Connections {
+        target: spot.launcher
+        enabled: spot.launcher.editorial
+        function onInputReset() {
+            input.text = ""
+            list.positionViewAtBeginning()
+            input.forceActiveFocus()
+        }
+        function onSelectedIndexChanged() {
+            list.positionViewAtIndex(spot.launcher.selectedIndex, ListView.Contain)
+        }
+        // A new list starts at the top again; put the selection back in
+        // view, which matters after deleting a row far down the list.
+        function onRowsChanged() {
+            Qt.callLater(() => list.positionViewAtIndex(spot.launcher.selectedIndex, ListView.Contain))
+        }
     }
 
     // Opening springs with a little overshoot, like a drop landing.
@@ -124,7 +151,8 @@ Item {
 
         // A diffuse shadow under the panel. The core sits well inside the
         // panel (30 px up from its edge) and the blur is wide, so what shows
-        // below is a fade with no visible boundary.
+        // below is a fade with no visible boundary. Drawn here rather than
+        // by Glass because the shape clips its children.
         RectangularGlow {
             readonly property real blur: 18 + 26 * spot.p
             x: parent.width * 0.14
@@ -146,25 +174,21 @@ Item {
                 ? Material3.withAlpha(Material3.surfaceContainer, 0.5 + 0.3 * Math.min(1, spot.p))
                 : Qt.rgba(1, 1, 1, 0.6 + 0.26 * Math.min(1, spot.p))
 
-            // The rim bends what's around the panel (a live capture, only
-            // while the launcher is on screen).
-            Refraction {
+            // Clicks on the panel's own blank areas (the footer, the gaps
+            // between rows) stop here instead of reaching the scrim behind
+            // and closing the panel.
+            MouseArea { anchors.fill: parent }
+
+            // The rim bends what's around the panel, and the droplet light
+            // eases off as the capsule grows into the big panel.
+            Glass {
                 target: shape
                 screen: spot.launcher.screen
-                source: "screen"
-                radius: shape.radius
+                shadow: false
                 follow: Qt.point(body.x, body.y)
-                strength: Math.min(1, spot.p) * (Material3.darkMode ? 1 : 0.6)
-            }
-
-            ShaderEffect {
-                anchors.fill: parent
-                fragmentShader: Qt.resolvedUrl("../dock/droplet.frag.qsb")
-                property vector2d itemSize: Qt.vector2d(width, height)
-                property real radius: shape.radius
-                property real angle: edge.angle
-                property real strength: (1.0 - 0.4 * Math.min(1, spot.p))
-                                        * (Material3.darkMode ? 1.0 : 0.6)
+                strength: Math.min(1, spot.p)
+                light: 1.0 - 0.4 * Math.min(1, spot.p)
+                angle: edge.angle
             }
 
             Column {
@@ -219,23 +243,22 @@ Item {
                             }
                         }
 
+                        // Typing always restarts the selection at the top:
+                        // the old position means nothing in a new list.
                         onTextChanged: {
                             spot.launcher.query = text
                             spot.launcher.selectedIndex = 0
                             list.positionViewAtBeginning()
                         }
-                        Keys.onDownPressed: spot.launcher.step(1)
-                        Keys.onUpPressed: spot.launcher.step(-1)
-                        Keys.onTabPressed: spot.launcher.step(1)
-                        Keys.onBacktabPressed: spot.launcher.step(-1)
-                        Keys.onEscapePressed: spot.launcher.close()
-                        Keys.onReturnPressed: spot.launcher.activate()
-                        Keys.onEnterPressed: spot.launcher.activate()
+                        Keys.onPressed: (event) => spot.launcher.handleKey(event, input)
 
                         Text {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             visible: input.text === ""
-                            text: "Search apps, or type > to run a command"
+                            text: spot.launcher.placeholder
+                            elide: Text.ElideRight
                             color: Material3.withAlpha(Material3.on.surfaceVariant, 0.7)
                             font.family: Material3.fontFamily
                             font.pixelSize: 17
@@ -245,14 +268,78 @@ Item {
 
                     Text {
                         id: count
-                        anchors.right: parent.right
-                        anchors.rightMargin: 24
+                        anchors.right: modes.left
+                        anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        text: spot.launcher.runMode ? "command"
-                            : spot.launcher.allResults.length + (spot.launcher.allResults.length === 1 ? " app" : " apps")
+                        text: spot.launcher.countText
                         color: Material3.withAlpha(Material3.on.surfaceVariant, 0.75)
                         font.family: Material3.fontFamily
                         font.pixelSize: 12
+                    }
+
+                    // ── Mode chips ───────────────────────
+                    // Apps and Clipboard. One round highlight slides between
+                    // them, so the switch reads as the same control moving.
+                    Rectangle {
+                        id: modes
+                        anchors.right: parent.right
+                        anchors.rightMargin: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 2 * 32 + 6
+                        height: 36
+                        radius: 18
+                        color: Material3.withAlpha(Material3.on.surface, 0.05)
+                        border.width: 1
+                        border.color: Material3.withAlpha(Material3.on.surface, 0.07)
+
+                        LiquidSpan {
+                            id: chipSpan
+                            from: 3 + (spot.launcher.clipMode ? 32 : 0)
+                            to: from + 32
+                        }
+                        Rectangle {
+                            x: chipSpan.a
+                            width: chipSpan.b - chipSpan.a
+                            y: 3
+                            height: 30
+                            radius: 15
+                            color: Material3.withAlpha(Material3.on.surface, Material3.darkMode ? 0.14 : 0.1)
+                            border.width: 1
+                            border.color: Material3.withAlpha(Material3.on.surface, 0.1)
+                        }
+
+                        Repeater {
+                            model: [["apps", "apps"], ["clipboard", "content_paste"]]
+
+                            Item {
+                                id: chip
+                                required property var modelData
+                                required property int index
+                                readonly property bool current: spot.launcher.mode === modelData[0]
+
+                                x: 3 + index * 32
+                                y: 3
+                                width: 32
+                                height: 30
+
+                                Icon {
+                                    anchors.centerIn: parent
+                                    name: chip.modelData[1]
+                                    size: 15
+                                    color: chip.current || chipHover.hovered
+                                        ? Material3.on.surface : Material3.on.surfaceVariant
+                                }
+                                HoverHandler { id: chipHover }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        spot.launcher.setMode(chip.modelData[0])
+                                        input.forceActiveFocus()
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -265,23 +352,27 @@ Item {
 
                 Item { width: 1; height: 6 }
 
-                // ── Results ─────────────────────────────
+                // ── Rows ────────────────────────────────
                 ListView {
                     id: list
                     width: parent.width
-                    height: Math.min(6 * 50, contentHeight)
+                    height: Math.min(spot.launcher.clipMode ? 424 : 300, contentHeight)
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
-                    model: spot.launcher.results
+                    model: spot.launcher.rows
 
+                    // One highlight for the whole list, flowing between rows
+                    // instead of each row lighting up on its own. It lives in
+                    // the content item, beneath the rows, so it scrolls with
+                    // them.
                     LiquidSpan {
                         id: hlSpan
-                        from: spot.launcher.selectedIndex * 50
-                        to: from + 50
+                        from: spot.offsets[Math.min(spot.launcher.selectedIndex, spot.offsets.length - 1)] || 0
+                        to: spot.offsets[Math.min(spot.launcher.selectedIndex + 1, spot.offsets.length - 1)] || 0
                     }
                     Rectangle {
                         parent: list.contentItem
-                        visible: !spot.launcher.runRowSelected && spot.launcher.results.length > 0
+                        visible: spot.launcher.rows.length > 0
                         x: 8
                         width: list.width - 16
                         y: hlSpan.a
@@ -301,68 +392,77 @@ Item {
                     delegate: SpotlightRow {
                         required property var modelData
                         required property int index
+
                         width: list.width
-                        name: modelData.name || ""
-                        detail: modelData.genericName || modelData.comment || ""
-                        iconSource: modelData.icon ? Quickshell.iconPath(modelData.icon, true) : ""
-                        selected: !spot.launcher.runRowSelected && spot.launcher.selectedIndex === index
-                        onActivated: {
-                            spot.launcher.selectedIndex = index
-                            spot.launcher.activate()
+                        height: spot.rowHeight(modelData)
+                        name: modelData.title
+                        detail: modelData.detail
+                        iconSource: modelData.icon
+                        iconName: modelData.iconName
+                        glyph: modelData.glyph
+                        // Looked up here, not stored in the row: a preview
+                        // arriving must not rebuild the whole list.
+                        thumb: modelData.thumbKey !== ""
+                            ? (ClipboardHistory.thumbs[modelData.thumbKey] || "") : ""
+                        swatch: modelData.swatch
+                        wrap: modelData.wrap
+                        removable: modelData.removable
+                        selected: spot.launcher.selectedIndex === index
+                        copied: spot.launcher.copiedKey === modelData.key
+
+                        onActivated: spot.launcher.activate(index)
+                        onRemoveRequested: spot.launcher.remove(index)
+                    }
+                }
+
+                // ── Empty state ─────────────────────────
+                Item {
+                    width: parent.width
+                    height: visible ? (spot.launcher.clipMode ? 108 : 64) : 0
+                    visible: spot.launcher.rows.length === 0
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        Icon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            visible: spot.launcher.clipMode
+                            name: "content_paste"
+                            size: 22
+                            color: Material3.withAlpha(Material3.on.surfaceVariant, 0.7)
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: spot.launcher.emptyText[0]
+                            color: Material3.on.surfaceVariant
+                            font.family: Material3.fontFamily
+                            font.pixelSize: 13
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            visible: text !== ""
+                            text: spot.launcher.emptyText[1]
+                            color: Material3.withAlpha(Material3.on.surfaceVariant, 0.7)
+                            font.family: Material3.fontFamily
+                            font.pixelSize: 12
                         }
                     }
                 }
 
-                SpotlightRow {
-                    width: parent.width
-                    visible: spot.launcher.showRunRow
-                    height: visible ? implicitHeight : 0
-                    glyph: "$"
-                    name: spot.launcher.runCommand
-                    detail: "Run as a shell command"
-                    selected: spot.launcher.runRowSelected
-                    onActivated: {
-                        spot.launcher.selectedIndex = spot.launcher.results.length
-                        spot.launcher.activate()
-                    }
-                    Rectangle {
-                        z: -1
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        radius: 14
-                        visible: parent.selected
-                        color: Material3.withAlpha(Material3.on.surface, Material3.darkMode ? 0.07 : 0.06)
-                        border.width: 1
-                        border.color: Material3.withAlpha(Material3.on.surface, 0.07)
-                    }
-                }
-
+                // ── Footer: key hints, or a question ────
                 Item {
                     width: parent.width
-                    height: visible ? 56 : 0
-                    visible: spot.launcher.allResults.length === 0 && !spot.launcher.showRunRow
-                    Text {
-                        anchors.centerIn: parent
-                        text: spot.launcher.query === "" ? "No applications found"
-                            : "Nothing matches “" + spot.launcher.query + "”"
-                        color: Material3.on.surfaceVariant
-                        font.family: Material3.fontFamily
-                        font.pixelSize: 13
-                    }
-                }
+                    height: 44
 
-                // ── Footer hints ────────────────────────
-                Item {
-                    width: parent.width
-                    height: 40
                     Row {
+                        visible: !spot.launcher.confirm
                         anchors.left: parent.left
                         anchors.leftMargin: 24
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 18
+                        spacing: 16
                         Repeater {
-                            model: [["↑↓", "select"], ["↵", "open"], [">", "command"], ["esc", "close"]]
+                            model: spot.launcher.hints
                             Row {
                                 required property var modelData
                                 spacing: 6
@@ -393,6 +493,52 @@ Item {
                             }
                         }
                     }
+
+                    Text {
+                        visible: !!spot.launcher.confirm
+                        anchors.left: parent.left
+                        anchors.leftMargin: 24
+                        anchors.right: buttons.left
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight
+                        text: spot.launcher.confirm ? spot.launcher.confirm.text : ""
+                        color: Material3.on.surface
+                        font.family: Material3.fontFamily
+                        font.pixelSize: 13
+                    }
+
+                    Row {
+                        id: buttons
+                        anchors.right: parent.right
+                        anchors.rightMargin: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+
+                        // The question's two answers. The ring marks the one
+                        // Return will press; it starts on Cancel.
+                        PillButton {
+                            visible: !!spot.launcher.confirm
+                            label: "Cancel"
+                            armed: !spot.launcher.confirmArmed
+                            onTapped: spot.launcher.answer(false)
+                        }
+                        PillButton {
+                            visible: !!spot.launcher.confirm
+                            label: spot.launcher.confirm ? spot.launcher.confirm.confirmText : ""
+                            danger: true
+                            filled: true
+                            armed: spot.launcher.confirmArmed
+                            onTapped: spot.launcher.answer(true)
+                        }
+                        PillButton {
+                            visible: !spot.launcher.confirm && spot.launcher.clipMode
+                                && ClipboardHistory.entries.length > 0
+                            label: "Clear all"
+                            danger: true
+                            onTapped: spot.launcher.askWipe()
+                        }
+                    }
                 }
             }
 
@@ -403,6 +549,49 @@ Item {
                 hoverIntensity: 0.7
                 bandScale: 0.6 + 0.4 * Math.min(1, spot.p)
             }
+        }
+    }
+
+    component PillButton: Rectangle {
+        id: pill
+
+        property string label: ""
+        // Red text; with `filled`, a red fill as well.
+        property bool danger: false
+        property bool filled: false
+        // Return presses this one.
+        property bool armed: false
+        signal tapped()
+
+        width: pillText.implicitWidth + 24
+        height: 26
+        radius: 13
+        color: pill.filled
+            ? Material3.withAlpha(Material3.error, pillArea.containsMouse ? 0.34 : 0.24)
+            : Material3.withAlpha(pill.danger && pillArea.containsMouse ? Material3.error : Material3.on.surface,
+                                  pillArea.containsMouse ? 0.16 : 0.06)
+        border.width: pill.armed ? 2 : 1
+        border.color: pill.armed
+            ? Material3.withAlpha(pill.filled ? Material3.error : Material3.on.surface, 0.85)
+            : Material3.withAlpha(pill.filled ? Material3.error : Material3.on.surface, pill.filled ? 0.4 : 0.08)
+        Behavior on color { ColorAnimation { duration: Material3.durationShort } }
+
+        Text {
+            id: pillText
+            anchors.centerIn: parent
+            text: pill.label
+            color: pill.danger ? Material3.error : Material3.on.surface
+            font.family: Material3.fontFamily
+            font.pixelSize: 12
+            font.weight: Font.Medium
+        }
+
+        MouseArea {
+            id: pillArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: pill.tapped()
         }
     }
 }

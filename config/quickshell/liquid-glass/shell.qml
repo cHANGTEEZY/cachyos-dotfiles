@@ -15,8 +15,8 @@ ShellRoot {
 
     // One launcher for the whole session, not one per screen: it is modal and
     // takes exclusive keyboard focus, so a second instance would be fighting
-    // the first for input. Toggled over IPC — see the SUPER+SPACE bind in
-    // hypr/modules/binds.lua.
+    // the first for input. It is also the clipboard history. Toggled over
+    // IPC — see the SUPER+SPACE and SUPER+V binds in hypr/keybinds.lua.
     Launcher { id: launcher }
 
 

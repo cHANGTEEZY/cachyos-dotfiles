@@ -30,6 +30,7 @@ hyprshot
 imagemagick
 jq
 kitty
+libqalculate
 neovim
 networkmanager
 noto-fonts

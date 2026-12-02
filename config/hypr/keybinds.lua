@@ -161,8 +161,9 @@ hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("grim -o \"$(hyprctl activeworksp
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/hyprquickpaper.sh"))
 hl.bind(mainMod .. " + ALT + W",   hl.dsp.exec_cmd("sh -c 'pgrep -x waybar >/dev/null && pkill waybar || nohup waybar >/dev/null 2>&1 &'"))
 
--- Clipboard
-hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("pgrep -x rofi >/dev/null && pkill -x rofi || cliphist list | rofi -dmenu -p '' | cliphist decode | wl-copy"))
+-- Clipboard history: the launcher's second mode. Search, re-copy and delete
+-- what cliphist recorded.
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs -c liquid-glass ipc call clipboard toggle"))
 
 -- Notifications
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("dunstctl history-pop"))

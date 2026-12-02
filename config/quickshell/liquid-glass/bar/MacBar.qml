@@ -29,9 +29,28 @@ Item {
     readonly property bool appleOpen: panel === "apple"
     readonly property bool ccOpen: panel === "cc"
     readonly property bool clockOpen: panel === "clock"
-    readonly property bool statusOpen: ["wifi", "bluetooth", "sound", "playing", "focus", "battery"].indexOf(panel) >= 0
+    readonly property var statusMenus: ["wifi", "bluetooth", "sound", "playing", "focus", "battery"]
+    readonly property bool statusOpen: statusMenus.indexOf(panel) >= 0
     // Left edge of the status icon whose menu is open; the menu hangs from it.
     property real menuX: 0
+
+    // How far open each popup is, 0..1. A popup grows out of the bar from
+    // the corner under its icon and fades in, and goes back the same way, so
+    // its window stays up until this is back at zero.
+    property real appleShow: appleOpen ? 1 : 0
+    property real ccShow: ccOpen ? 1 : 0
+    property real statusShow: statusOpen ? 1 : 0
+    Behavior on appleShow { PopupMotion {} }
+    Behavior on ccShow { PopupMotion {} }
+    Behavior on statusShow { PopupMotion {} }
+    // The status menu that is open or was open last: it keeps its content
+    // while it fades out.
+    property string lastStatus: ""
+
+    component PopupMotion: NumberAnimation {
+        duration: Material3.durationMedium
+        easing.type: Easing.OutCubic
+    }
 
     function toggle(name) { panel = panel === name ? "" : name }
     function toggleAt(name, item) {
@@ -39,6 +58,8 @@ Item {
         toggle(name)
     }
     onPanelChanged: {
+        // Not `statusOpen`: that has not caught up with `panel` yet here.
+        if (statusMenus.indexOf(panel) >= 0) lastStatus = panel
         if (panel === "cc") card.refresh()
         if (panel === "apple") appleView = ""
     }
@@ -63,25 +84,16 @@ Item {
             if (!aboutProc.running) aboutProc.running = true
             return
         }
-        if (id === "settings") {
-            panel = ""
-            Quickshell.execDetached(["qs", "--no-duplicate", "-p", Quickshell.shellPath("ControlCenter.qml")])
-            return
+        // These run at once; the rest (log out, restart, shut down) ask first.
+        const direct = {
+            settings: () => Session.settings(),
+            forcequit: () => Session.forceQuit(),
+            sleep: () => Session.sleep(),
+            lock: () => Session.lock()
         }
-        if (id === "forcequit") {
-            // Hyprland's kill mode: the next window clicked is closed by force.
+        if (direct[id]) {
             panel = ""
-            Quickshell.execDetached(["hyprctl", "kill"])
-            return
-        }
-        if (id === "sleep") {
-            panel = ""
-            Quickshell.execDetached(["systemctl", "suspend"])
-            return
-        }
-        if (id === "lock") {
-            panel = ""
-            Quickshell.execDetached([Quickshell.shellPath("scripts/lock.sh")])
+            direct[id]()
             return
         }
         appleView = id
@@ -90,12 +102,9 @@ Item {
     function confirmApple() {
         const id = appleView
         panel = ""
-        if (id === "logout")
-            Quickshell.execDetached(["hyprctl", "dispatch", "exit"])
-        else if (id === "restart")
-            Quickshell.execDetached(["systemctl", "reboot"])
-        else if (id === "shutdown")
-            Quickshell.execDetached(["systemctl", "poweroff"])
+        if (id === "logout") Session.logout()
+        else if (id === "restart") Session.restart()
+        else if (id === "shutdown") Session.shutdown()
     }
 
     Process {
@@ -317,7 +326,7 @@ Item {
     PanelWindow {
         id: popup
         screen: mac.screen
-        visible: mac.ccOpen || mac.statusOpen
+        visible: mac.ccShow > 0.01 || mac.statusShow > 0.01
         anchors.top: true
         anchors.left: true
         anchors.right: true
@@ -342,20 +351,37 @@ Item {
 
             ControlCenterCard {
                 id: card
-                visible: mac.ccOpen
+                visible: mac.ccShow > 0.01
+                enabled: mac.ccOpen
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.topMargin: bar.implicitHeight + 8
                 anchors.rightMargin: 10
                 screen: mac.screen
+                show: mac.ccShow
+                opacity: mac.ccShow
+                scale: 0.94 + 0.06 * mac.ccShow
+                transformOrigin: Item.TopRight
             }
 
             StatusMenu {
-                visible: mac.statusOpen
-                mode: mac.statusOpen ? mac.panel : ""
+                id: statusMenu
+                visible: mac.statusShow > 0.01
+                enabled: mac.statusOpen
+                mode: mac.statusShow > 0.01 ? mac.lastStatus : ""
                 // Hangs from its icon, pulled left when it would leave the screen.
                 x: Math.max(10, Math.min(mac.menuX, popupArea.width - width - 10))
                 y: bar.implicitHeight + 6
+                screen: mac.screen
+                show: mac.statusShow
+                opacity: mac.statusShow
+                // Grows out of its icon, wherever along the top edge that is.
+                transform: Scale {
+                    origin.x: Math.max(0, Math.min(statusMenu.width, mac.menuX + 14 - statusMenu.x))
+                    origin.y: 0
+                    xScale: 0.94 + 0.06 * mac.statusShow
+                    yScale: xScale
+                }
                 onDismiss: mac.panel = ""
             }
         }
@@ -370,7 +396,7 @@ Item {
 
     PanelWindow {
         screen: mac.screen
-        visible: mac.appleOpen
+        visible: mac.appleShow > 0.01
         anchors.top: true
         anchors.left: true
         anchors.right: true
@@ -399,11 +425,20 @@ Item {
             anchors.topMargin: bar.implicitHeight + 6
             anchors.leftMargin: 8
             width: 240
-            height: appleCol.implicitHeight + 16
+            // As tall as the view it is showing.
+            height: mac.appleView === "" ? appleCol.implicitHeight + 16
+                : mac.appleView === "about" ? aboutCol.implicitHeight + 32
+                : confirmCol.implicitHeight + 32
             radius: 14
-            color: Qt.rgba(0.16, 0.16, 0.18, 0.72)
+            color: Material3.glassTint
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.18)
+            border.color: Material3.glassBorder
+            enabled: mac.appleOpen
+            opacity: mac.appleShow
+            scale: 0.94 + 0.06 * mac.appleShow
+            transformOrigin: Item.TopLeft
+
+            Glass { screen: mac.screen; follow: mac.appleShow }
 
             MouseArea { anchors.fill: parent }
 
@@ -473,6 +508,7 @@ Item {
             }
 
             Column {
+                id: aboutCol
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
@@ -521,6 +557,7 @@ Item {
             }
 
             Column {
+                id: confirmCol
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
