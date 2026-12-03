@@ -208,7 +208,7 @@ PanelWindow {
         return Object.assign({
             source: "", key: "", title: "", detail: "", icon: "", iconName: "",
             glyph: "", thumbKey: "", swatch: "", tall: false, wrap: false,
-            removable: false, hint: "Open", payload: null
+            removable: false, pinnable: false, pinned: false, hint: "Open", payload: null
         }, fields)
     }
 
@@ -218,6 +218,8 @@ PanelWindow {
             title: entry.name || "",
             detail: entry.genericName || entry.comment || "",
             icon: entry.icon ? Quickshell.iconPath(entry.icon, true) : "",
+            pinnable: true,
+            pinned: DockPins.contains(entry.id),
             payload: entry
         })
     }
@@ -379,9 +381,17 @@ PanelWindow {
     }
 
     // [key, what it does] pairs for the footer.
-    readonly property var hints: root.clipMode
-        ? [["↑↓", "select"], ["↵", "copy"], ["del", "delete"], ["tab", "apps"], ["esc", "close"]]
-        : [["↑↓", "select"], ["↵", "open"], [">", "command"], ["tab", "clipboard"], ["esc", "close"]]
+    // With an app selected, Ctrl+D keeps it in the dock or takes it out.
+    readonly property var selectedRow: root.rows[root.selectedIndex] || null
+    readonly property var hints: {
+        if (root.clipMode)
+            return [["↑↓", "select"], ["↵", "copy"], ["del", "delete"], ["tab", "apps"], ["esc", "close"]]
+        const out = [["↑↓", "select"], ["↵", "open"]]
+        if (root.selectedRow && root.selectedRow.pinnable)
+            out.push(["ctrl+d", root.selectedRow.pinned ? "unpin" : "pin"])
+        out.push([">", "command"], ["tab", "clipboard"], ["esc", "close"])
+        return out
+    }
 
     // ── Acting on a row ──────────────────────────────────────────
     // The question in the footer, or null: { text, confirmText, run, stay }.
@@ -463,6 +473,13 @@ PanelWindow {
         }
     }
 
+    // Keeps an app in the dock, or takes it out. The panel stays open.
+    function togglePin(index) {
+        const row = root.rows[index !== undefined ? index : root.selectedIndex]
+        if (!row || !row.pinnable || root.confirm) return
+        DockPins.toggle(row.payload.id)
+    }
+
     function remove(index) {
         const row = root.rows[index !== undefined ? index : root.selectedIndex]
         if (!row || !row.removable || root.copiedKey !== "" || root.confirm) return
@@ -524,7 +541,9 @@ PanelWindow {
             root.setMode(root.clipMode ? "apps" : "clipboard")
         else if (ctrl && key === Qt.Key_1) root.setMode("apps")
         else if (ctrl && key === Qt.Key_2) root.setMode("clipboard")
-        else if (key === Qt.Key_Home || key === Qt.Key_End) {
+        else if (ctrl && key === Qt.Key_D) {
+            if (!event.isAutoRepeat) root.togglePin()
+        } else if (key === Qt.Key_Home || key === Qt.Key_End) {
             // With text in the field these move the cursor, as they should;
             // with Ctrl, or an empty field, they go to the ends of the list.
             if (ctrl || field.text === "") root.jump(key === Qt.Key_Home ? -root.rows.length : root.rows.length)
@@ -822,7 +841,7 @@ PanelWindow {
                         glyph: modelData.glyph !== "" ? modelData.glyph
                             : modelData.source === "clip" ? "¶" : ""
                         hint: root.copiedKey === modelData.key ? "✓ COPIED"
-                            : "↵ " + modelData.hint.toUpperCase()
+                            : (modelData.pinned ? "IN DOCK   " : "") + "↵ " + modelData.hint.toUpperCase()
                         selected: root.selectedIndex === index
                         ownHighlight: false
 

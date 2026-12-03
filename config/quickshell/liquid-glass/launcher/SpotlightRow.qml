@@ -10,6 +10,7 @@ import "../themes"
 //
 // What leads the row is the first of these that is set: a thumbnail, a
 // colour swatch, a themed icon, an icon-font glyph, a plain character.
+// An app row also has a pin that keeps the app in the dock.
 Item {
     id: row
 
@@ -28,12 +29,16 @@ Item {
     property bool wrap: false
     // Show a bin that asks for the row to be removed.
     property bool removable: false
+    // Show a pin that keeps the app in the dock, lit while it is there.
+    property bool pinnable: false
+    property bool pinned: false
     property bool selected: false
     // Set for a moment after this row was copied.
     property bool copied: false
 
     signal activated()
     signal removeRequested()
+    signal pinRequested()
 
     readonly property bool hasThumb: thumb !== ""
     // Glyphs and swatches sit in a small tile; app icons stand on their own.
@@ -123,7 +128,7 @@ Item {
     Column {
         anchors.left: lead.right
         anchors.leftMargin: 14
-        anchors.right: trailing.left
+        anchors.right: row.pinnable ? pin.left : trailing.left
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
         spacing: row.wrap ? 2 : 1
@@ -152,6 +157,44 @@ Item {
             color: Material3.withAlpha(Material3.on.surfaceVariant, 0.8)
             font.family: Material3.fontFamily
             font.pixelSize: 12
+        }
+    }
+
+    // ── Pin, before the Return hint on an app row ───────────────
+    Rectangle {
+        id: pin
+        width: 28
+        height: 28
+        radius: 14
+        anchors.right: trailing.left
+        anchors.rightMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        visible: row.pinnable
+        // A kept app shows its pin all the time; the others only on hover
+        // or when selected.
+        opacity: hover.hovered || row.selected ? 1 : row.pinned ? 0.6 : 0
+        Behavior on opacity { NumberAnimation { duration: Material3.durationShort } }
+
+        color: pinArea.containsMouse
+            ? Material3.withAlpha(Material3.on.surface, pinArea.pressed ? 0.16 : 0.11)
+            : Material3.withAlpha(Material3.on.surface, row.pinned ? 0.08 : 0.05)
+        Behavior on color { ColorAnimation { duration: Material3.durationShort } }
+
+        Icon {
+            anchors.centerIn: parent
+            name: "push_pin"
+            size: 14
+            color: row.pinned ? Material3.primary : Material3.on.surfaceVariant
+        }
+
+        MouseArea {
+            id: pinArea
+            anchors.fill: parent
+            anchors.margins: -3
+            hoverEnabled: true
+            enabled: pin.opacity > 0.5
+            cursorShape: Qt.PointingHandCursor
+            onClicked: row.pinRequested()
         }
     }
 
