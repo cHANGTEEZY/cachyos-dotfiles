@@ -12,9 +12,11 @@ import "../services"
 import "../themes"
 
 // The editorial dock: a small glass capsule at the bottom of the screen.
-//   rest  - the pinned and running apps, and the bin. Icons swell under
+//   rest  - the kept and running apps, and the bin. Icons swell under
 //           the pointer and push their neighbours apart, the one under it
-//           shows its name, and an app that is starting bounces.
+//           shows its name, and an app that is starting bounces. Dragging
+//           an icon reorders it, dragging it well off the dock takes it out,
+//           and a right click opens its menu (DockMenu).
 //   peek  - a little larger (over IPC only).
 //   open  - it grows, like the Dynamic Island, into the panel (DockPanel).
 //           Moving the pointer away shrinks it back.
@@ -99,11 +101,9 @@ PanelWindow {
     readonly property int margin: 10
     readonly property int restHeight: 68
 
-    // Apps that stay on the dock even when they are closed, in dock order.
-    readonly property var pinIds: [
-        "brave-browser", "zen", "kitty", "Alacritty",
-        "org.kde.dolphin", "spotify-launcher", "cursor", "firefox"
-    ]
+    // Kept apps first, in the order saved by DockPins, then the other
+    // running apps. Each is { key, name, icon, entryId, running, focused,
+    // pinned, pinIndex }; `pinIndex` is its place in DockPins.ids.
     property var dockApps: []
     property int trashCount: 0
     readonly property string trashIconPath: trashCount > 0
@@ -132,6 +132,9 @@ PanelWindow {
         return x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0
     }
     function rebuildApps() {
+        // Not under a drag: the icon being dragged would be rebuilt out from
+        // under the pointer. The drop rebuilds.
+        if (dock.dragging) return
         const tops = Hyprland.toplevels ? Hyprland.toplevels.values : []
         const running = []
         for (let i = 0; i < tops.length; i++) {
@@ -154,24 +157,29 @@ PanelWindow {
         }
         const items = []
         const used = {}
-        for (let i = 0; i < pinIds.length; i++) {
-            const entry = entryForId(pinIds[i])
-            if (!entry) continue
+        const shown = {}
+        const pins = DockPins.ids
+        for (let i = 0; i < pins.length; i++) {
+            const entry = entryForId(pins[i])
+            if (!entry || shown[entry.id]) continue
+            shown[entry.id] = true
             let run = null
             for (let j = 0; j < running.length; j++) {
-                if (sameApp(running[j].key, pinIds[i]) || sameApp(running[j].key, entry.id) || sameApp(running[j].cls, entry.name)) {
+                if (sameApp(running[j].key, pins[i]) || sameApp(running[j].key, entry.id) || sameApp(running[j].cls, entry.name)) {
                     run = running[j]
                     used[running[j].key] = true
                     break
                 }
             }
             items.push({
-                key: run ? run.key : norm(entry.id || pinIds[i]),
-                name: entry.name || pinIds[i],
+                key: run ? run.key : norm(entry.id || pins[i]),
+                name: entry.name || pins[i],
                 icon: entry.icon || "",
-                entryId: entry.id || pinIds[i],
+                entryId: entry.id || pins[i],
                 running: !!run,
-                focused: !!(run && run.focused)
+                focused: !!(run && run.focused),
+                pinned: true,
+                pinIndex: i
             })
         }
         for (let i = 0; i < running.length; i++) {
@@ -183,7 +191,9 @@ PanelWindow {
                 icon: entry && entry.icon ? entry.icon : "",
                 entryId: entry && entry.id ? entry.id : "",
                 running: true,
-                focused: running[i].focused
+                focused: running[i].focused,
+                pinned: false,
+                pinIndex: -1
             })
         }
         // Hyprland reports every event, and most change nothing here. Leaving
@@ -215,6 +225,172 @@ PanelWindow {
         entry.execute()
         dock.bounce(app)
     }
+    // Asks every window of the app to close, as its own close button would.
+    function quitApp(app) {
+        const tops = Hyprland.toplevels ? Hyprland.toplevels.values : []
+        for (let i = 0; i < tops.length; i++) {
+            if (sameApp(appKeyOf(tops[i]), app.key) && tops[i].wayland) tops[i].wayland.close()
+        }
+    }
+    function emptyTrash() {
+        Quickshell.execDetached(["gio", "trash", "--empty"])
+        trashRecheck.restart()
+    }
+    Timer {
+        id: trashRecheck
+        interval: 700
+        onTriggered: if (!trashProbe.running) trashProbe.running = true
+    }
+    Connections {
+        target: DockPins
+        function onIdsChanged() { dock.rebuildApps() }
+    }
+
+    // ── Menu ─────────────────────────────────────────────────
+    // `menuApp` is the app whose icon was right-clicked, or null for the bin.
+    property bool menuOpen: false
+    property var menuApp: null
+    property real menuX: 0
+    function openMenu(app, x) {
+        if (dock.dragging || dock.mode !== "rest" || dock.lent) return
+        menuApp = app
+        menuX = x
+        menuOpen = true
+    }
+    function menuAction(id, app) {
+        menuOpen = false
+        if (id === "open") {
+            if (app) activateApp(app)
+            else Quickshell.execDetached(["dolphin", "trash:/"])
+        } else if (id === "pin") {
+            if (app.pinned) DockPins.unpin(app.entryId)
+            else DockPins.pin(app.entryId)
+        } else if (id === "quit") {
+            quitApp(app)
+        } else if (id === "empty") {
+            emptyTrash()
+        }
+    }
+
+    // ── Dragging ─────────────────────────────────────────────
+    // A press on an icon becomes a drag once the pointer has moved a few
+    // pixels; until then it is still a click. The dragged icon follows the
+    // pointer and the others close up around where it would land. Dropped
+    // well clear of the dock, a kept app is taken out of it.
+    readonly property int dragThreshold: 6
+    // How far beyond the capsule counts as "off the dock".
+    readonly property int removeReach: 80
+    property int pressIndex: -1
+    property int dragIndex: -1
+    property int dropIndex: -1
+    property bool dragRemoving: false
+    property bool dropping: false
+    // The pointer, in window coordinates, and where on the icon it took
+    // hold (from the icon's centre).
+    property point dragPoint: Qt.point(0, 0)
+    property point grabOffset: Qt.point(0, 0)
+    // The icon that was put back where it came from, so it slides there.
+    property int settleIndex: -1
+    readonly property bool dragging: dragIndex >= 0
+
+    function press(index, grab) {
+        pressIndex = index
+        grabOffset = grab
+    }
+    function dragTo(index, point, from) {
+        if (dropping) return
+        if (dragIndex < 0) {
+            if (pressIndex !== index || !dockApps[index] || dock.mode !== "rest" || dock.lent) return
+            if (Math.hypot(point.x - from.x, point.y - from.y) < dragThreshold) return
+            settleIndex = -1
+            dropIndex = index
+            dragIndex = index
+        }
+        dragPoint = point
+        const app = dockApps[dragIndex]
+        dragRemoving = !!app && app.pinned
+            && (point.y < capsule.y - removeReach
+                || point.x < capsule.x - removeReach / 2
+                || point.x > capsule.x + capsule.width + removeReach / 2)
+        if (!dragRemoving) {
+            const fromCentre = point.x - (capsule.x + capsule.width / 2)
+            const step = iconSlot + iconGap
+            const at = Math.round((fromCentre - restCentre(0)) / step)
+            dropIndex = Math.max(0, Math.min(dockApps.length - 1, at))
+        }
+    }
+    function drop() {
+        if (!dragging || dropping) return
+        // After the release has been handled: the drop rebuilds the icons,
+        // and the one that was released is among them.
+        dropping = true
+        Qt.callLater(dock._finishDrop)
+    }
+    function cancelDrag() {
+        pressIndex = -1
+        if (!dragging) return
+        dropping = true
+        dropIndex = dragIndex
+        dragRemoving = false
+        Qt.callLater(dock._finishDrop)
+    }
+    function _finishDrop() {
+        const from = dragIndex
+        const to = dropIndex
+        const app = dockApps[from]
+        const before = JSON.stringify(DockPins.ids)
+        let kept = 0
+        for (let i = 0; i < dockApps.length; i++) if (dockApps[i].pinned) kept++
+
+        if (app && dragRemoving) {
+            if (!app.running) puffAt(dragPoint.x, dragPoint.y, app.icon)
+            DockPins.unpin(app.entryId)
+        } else if (app && app.pinned) {
+            const target = Math.min(to, kept - 1)
+            if (target !== from) DockPins.move(app.pinIndex, dockApps[target].pinIndex)
+        } else if (app && app.entryId !== "" && to < from && to <= kept) {
+            // A running app dropped among the kept ones is kept there.
+            DockPins.pin(app.entryId, to < kept ? dockApps[to].pinIndex : DockPins.ids.length)
+        }
+        const changed = JSON.stringify(DockPins.ids) !== before
+
+        // Set before the drag ends, so the icon's slide back is animated.
+        settleIndex = changed ? -1 : from
+        dragIndex = -1
+        dropIndex = -1
+        dragRemoving = false
+        pressIndex = -1
+        dropping = false
+        rebuildApps()
+        if (!changed) settleTimer.restart()
+    }
+    Timer {
+        id: settleTimer
+        interval: 320
+        onTriggered: dock.settleIndex = -1
+    }
+
+    // Where slot `i`'s app is drawn while a drag is going on. The dragged
+    // app takes `dropIndex`, or no slot at all while it is off the dock;
+    // the others close up around it.
+    function slotOf(i) {
+        if (dragIndex < 0) return i
+        if (i === dragIndex) return dragRemoving ? -1 : dropIndex
+        let at = i > dragIndex ? i - 1 : i
+        if (!dragRemoving && at >= dropIndex) at += 1
+        return at
+    }
+    readonly property int slotCount: dockApps.length - (dragRemoving ? 1 : 0)
+
+    // The puff left where a kept app was dropped off the dock: the icon
+    // shrinks away and a few soft rings spread out and fade.
+    function puffAt(x, y, icon) {
+        if (Material3.reduceMotion) return
+        puff.x = x
+        puff.y = Math.max(30, y)
+        puff.icon = icon
+        puffAnim.restart()
+    }
 
     // ── Magnification ────────────────────────────────────────
     // Icons near the pointer swell and take more room, so their neighbours
@@ -236,13 +412,14 @@ PanelWindow {
     // icons settle where they were.
     property real pointerX: 0
     readonly property bool pointerIn: dockHover.hovered && dock.mode === "rest" && !dock.lent
+        && !dock.dragging && !dock.menuOpen
     property real magnify: pointerIn ? 1 : 0
     Behavior on magnify { NumberAnimation { duration: Material3.durationLong; easing.type: Easing.OutCubic } }
 
     // Slots are the apps in order, then the bin. Centre of slot `i` at rest,
     // from the row's centre.
     function restCentre(i) {
-        const n = dockApps.length
+        const n = slotCount
         const rowWidth = n * (iconSlot + iconGap) + separatorWidth + iconGap + iconSlot
         const left = i * (iconSlot + iconGap) + (i === n ? separatorWidth + iconGap : 0)
         return left + iconSlot / 2 - rowWidth / 2
@@ -258,7 +435,7 @@ PanelWindow {
     // Where every slot ends up: { spans: [{ left, width }], extra }, `left`
     // from the row's centre and `extra` the width the swelling adds.
     readonly property var grown: {
-        const n = dockApps.length
+        const n = slotCount
         const widths = []
         let extra = 0
         for (let i = 0; i <= n; i++) {
@@ -275,6 +452,10 @@ PanelWindow {
         }
         return { spans: spans, extra: extra }
     }
+    // The icon row's width, and its top-left corner in the window.
+    readonly property real rowWidth: slotCount * (iconSlot + iconGap) + separatorWidth + iconGap + iconSlot + grown.extra
+    readonly property real rowOriginX: capsule.x + capsule.width / 2 - rowWidth / 2
+    readonly property real rowOriginY: capsule.y + (capsule.height - 58) / 2
     // The slot under the pointer, or -1.
     readonly property int hoveredSlot: {
         if (!pointerIn) return -1
@@ -285,7 +466,7 @@ PanelWindow {
         return -1
     }
     readonly property string hoveredName: hoveredSlot < 0 ? ""
-        : hoveredSlot >= dockApps.length ? "Trash"
+        : hoveredSlot >= slotCount ? "Trash"
         : dockApps[hoveredSlot].name
     // What the name label shows and where; both outlast the hover so the
     // label can fade out in place.
@@ -361,7 +542,9 @@ PanelWindow {
     // rest width is fixed from the rest content alone, so it doesn't creep
     // while the marquee collapses. Magnified icons widen the capsule, but not
     // `restW`, which the spotlight launcher takes as the capsule's size.
-    readonly property real restW: restRow.restWidth + 36
+    // Count the bin in by hand. implicitWidth was settling short, so the
+    // capsule clipped the last slot and nothing could sit at the end.
+    readonly property real restW: slotCount * 54 + 14 + 56 + 32 + 36
     readonly property real targetW: mode === "open" ? Math.min(780, screenW * 0.56)
                                   : mode === "peek" ? Math.min(restW + 240, 520)
                                   : restW + grown.extra
@@ -511,10 +694,13 @@ PanelWindow {
             onPointChanged: if (hovered) dock.pointerX = point.scenePosition.x - (capsule.x + capsule.width / 2)
         }
 
-        Row {
+        // Slots are placed by hand from `grown` rather than by a Row, so an
+        // icon can leave its slot to follow the pointer.
+        Item {
             id: restRow
             anchors.centerIn: parent
-            spacing: dock.iconGap
+            width: dock.rowWidth
+            height: 58
 
             Repeater {
                 model: dock.dockApps
@@ -522,10 +708,33 @@ PanelWindow {
                     id: appIcon
                     required property var modelData
                     required property int index
-                    readonly property real grow: dock.growAt(index)
+                    readonly property bool dragged: dock.dragIndex === index
+                    readonly property int slot: dock.slotOf(index)
+                    readonly property var span: slot >= 0 && slot < dock.grown.spans.length ? dock.grown.spans[slot] : null
+                    readonly property real grow: slot < 0 ? 1 : dock.growAt(slot)
                     readonly property bool bouncing: modelData.entryId !== "" && modelData.entryId === dock.bounceId
                     width: dock.iconSlot + dock.iconSize * (grow - 1)
                     height: 58
+                    z: dragged ? 10 : 0
+                    x: dragged ? dock.dragPoint.x - dock.grabOffset.x - dock.rowOriginX - width / 2
+                        : span ? span.left + restRow.width / 2 : 0
+                    y: dragged ? dock.dragPoint.y - dock.grabOffset.y - dock.rowOriginY - height / 2 : 0
+                    // Faded while it would be taken out if dropped.
+                    opacity: dragged && dock.dragRemoving ? 0.45 : 1
+
+                    // Neighbours slide aside during a drag, and an icon that
+                    // is put back slides home; otherwise it follows the
+                    // magnification exactly.
+                    readonly property bool sliding: (dock.dragging && !dragged) || dock.settleIndex === index
+                    Behavior on x {
+                        enabled: appIcon.sliding
+                        NumberAnimation { duration: Material3.durationMedium; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on y {
+                        enabled: dock.settleIndex === appIcon.index
+                        NumberAnimation { duration: Material3.durationMedium; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on opacity { NumberAnimation { duration: Material3.durationShort } }
 
                     // Drawn at the largest size it reaches and scaled down
                     // from there, so growing neither reloads nor blurs it.
@@ -563,18 +772,52 @@ PanelWindow {
                         width: modelData.focused ? 12 : 4
                         height: 4
                         radius: 2
-                        visible: modelData.running
+                        visible: modelData.running && !appIcon.dragged
                         color: Material3.on.surface
                         opacity: modelData.focused ? 0.9 : 0.45
                     }
 
-                    TapHandler { onTapped: dock.activateApp(modelData) }
+                    // One area for the click, the drag and the right click, so
+                    // they cannot fight over the press. Once pressed, the
+                    // pointer stays with it even off the dock.
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        preventStealing: true
+                        property point pressedAt: Qt.point(0, 0)
+                        onPressed: (mouse) => {
+                            pressedAt = mapToItem(null, mouse.x, mouse.y)
+                            if (mouse.button === Qt.LeftButton)
+                                dock.press(appIcon.index, Qt.point(mouse.x - width / 2, mouse.y - height / 2))
+                        }
+                        onPositionChanged: (mouse) => {
+                            if (mouse.buttons & Qt.LeftButton)
+                                dock.dragTo(appIcon.index, mapToItem(null, mouse.x, mouse.y), pressedAt)
+                        }
+                        onReleased: (mouse) => {
+                            if (mouse.button === Qt.RightButton) {
+                                dock.openMenu(appIcon.modelData, appIcon.mapToItem(null, appIcon.width / 2, 0).x)
+                            } else if (dock.dragging) {
+                                dock.drop()
+                            } else {
+                                dock.pressIndex = -1
+                                dock.activateApp(appIcon.modelData)
+                            }
+                        }
+                        onCanceled: dock.cancelDrag()
+                    }
                 }
             }
 
             Item {
+                readonly property var span: dock.grown.spans[dock.slotCount]
+                x: (span ? span.left : 0) + restRow.width / 2 - dock.separatorWidth - dock.iconGap
                 width: dock.separatorWidth
                 height: 58
+                Behavior on x {
+                    enabled: dock.dragging
+                    NumberAnimation { duration: Material3.durationMedium; easing.type: Easing.OutCubic }
+                }
                 Rectangle {
                     anchors.centerIn: parent
                     width: 1
@@ -585,9 +828,15 @@ PanelWindow {
 
             Item {
                 id: trashIcon
-                readonly property real grow: dock.growAt(dock.dockApps.length)
+                readonly property real grow: dock.growAt(dock.slotCount)
+                readonly property var span: dock.grown.spans[dock.slotCount]
+                x: (span ? span.left : 0) + restRow.width / 2
                 width: dock.iconSlot + dock.iconSize * (grow - 1)
                 height: 58
+                Behavior on x {
+                    enabled: dock.dragging
+                    NumberAnimation { duration: Material3.durationMedium; easing.type: Easing.OutCubic }
+                }
 
                 IconImage {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -601,21 +850,79 @@ PanelWindow {
                     asynchronous: true
                     mipmap: true
                 }
-                TapHandler {
-                    onTapped: Quickshell.execDetached(["dolphin", "trash:/"])
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: (mouse) => {
+                        if (mouse.button === Qt.RightButton)
+                            dock.openMenu(null, trashIcon.mapToItem(null, trashIcon.width / 2, 0).x)
+                        else
+                            Quickshell.execDetached(["dolphin", "trash:/"])
+                    }
                 }
             }
-
-            // Count the bin in by hand. implicitWidth was settling short, so the
-            // capsule clipped the last slot and nothing could sit at the end.
-            readonly property real restWidth: dock.dockApps.length * 54 + 14 + 56 + 32
         }
+    }
+
+    // Left where a kept app was dropped off the dock (puffAt).
+    Item {
+        id: puff
+        property string icon: ""
+        property real p: 1
+        visible: p < 1
+        z: 20
+
+        IconImage {
+            anchors.centerIn: parent
+            width: dock.iconSize
+            height: dock.iconSize
+            source: puff.icon !== "" ? Quickshell.iconPath(puff.icon, true) : ""
+            scale: 1 - puff.p
+            opacity: (1 - puff.p) * 0.6
+        }
+        Repeater {
+            model: 6
+            delegate: Rectangle {
+                required property int index
+                readonly property real angle: index / 6 * 2 * Math.PI + 0.4
+                readonly property real reach: 6 + 30 * puff.p
+                width: 10 + 16 * puff.p
+                height: width
+                radius: width / 2
+                x: Math.cos(angle) * reach - width / 2
+                y: Math.sin(angle) * reach - width / 2
+                color: Qt.rgba(1, 1, 1, 1)
+                opacity: 0.5 * (1 - puff.p)
+            }
+        }
+        NumberAnimation {
+            id: puffAnim
+            target: puff
+            property: "p"
+            from: 0
+            to: 1
+            duration: 420
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    DockMenu {
+        dock: dock
+        screen: dock.screen
+        open: dock.menuOpen
+        app: dock.menuApp
+        trashCount: dock.trashCount
+        anchorX: dock.menuX
+        // The top of the capsule, on the screen.
+        anchorY: (dock.screen ? dock.screen.height : 1080) - dock.height + capsule.y
+        onCloseRequested: dock.menuOpen = false
     }
 
     // The name of the icon under the pointer, in a small glass pill above it.
     Rectangle {
         id: nameLabel
         readonly property bool shown: dock.hoveredName !== "" && dock.bounceId === ""
+            && !dock.dragging && !dock.menuOpen
         x: Math.max(8, Math.min(dock.width - width - 8,
             capsule.x + capsule.width / 2 + dock.labelCentre - width / 2))
         y: capsule.y - height - 14

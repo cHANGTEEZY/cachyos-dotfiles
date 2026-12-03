@@ -407,11 +407,14 @@ Item {
                         swatch: modelData.swatch
                         wrap: modelData.wrap
                         removable: modelData.removable
+                        pinnable: modelData.pinnable
+                        pinned: modelData.pinned
                         selected: spot.launcher.selectedIndex === index
                         copied: spot.launcher.copiedKey === modelData.key
 
                         onActivated: spot.launcher.activate(index)
                         onRemoveRequested: spot.launcher.remove(index)
+                        onPinRequested: spot.launcher.togglePin(index)
                     }
                 }
 

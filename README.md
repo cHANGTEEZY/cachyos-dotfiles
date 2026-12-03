@@ -83,7 +83,7 @@ Super is the main modifier. Workspaces 1–9 are the number row. `0` is workspac
 | Super + T | GNOME Text Editor |
 | Super + W | Brave (go to the workspace where it is open) |
 | Super + C | Calculator |
-| Super + Space | Spotlight: search apps and system actions (Lock, Sleep, Restart, Shut Down, Log Out, Settings), type a sum or a conversion such as `5 km to miles` and press Enter to copy the answer, `>` runs a command. Tab switches to the clipboard history |
+| Super + Space | Spotlight: search apps and system actions (Lock, Sleep, Restart, Shut Down, Log Out, Settings), type a sum or a conversion such as `5 km to miles` and press Enter to copy the answer, `>` runs a command, Ctrl+D keeps the selected app in the dock (or takes it out). Tab switches to the clipboard history |
 | Super + Period | Rofi emoji |
 | Super + V | Clipboard history, in the same panel as Spotlight: type to search, Enter or click to copy, Delete to remove an entry, Ctrl+Shift+Delete to clear all. Tab switches to apps |
 | Super + X | PulseAudio volume control |

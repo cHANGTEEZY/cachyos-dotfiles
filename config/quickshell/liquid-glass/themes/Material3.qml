@@ -585,6 +585,7 @@ Singleton {
         image:               "\ue3f4",
         notes:               "\ue26c",
         folder:              "\ue2c7",
+        push_pin:            "\uf10d",
     })
 
     // Lucide codepoints for the same names as `icons` above.
@@ -701,6 +702,7 @@ Singleton {
         image: "\ue0f9",
         notes: "\ue3ee",
         folder: "\ue0dc",
+        push_pin: "\ue258",
     })
 
     function icon(name) {
