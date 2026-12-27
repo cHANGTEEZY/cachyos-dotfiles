@@ -11,7 +11,7 @@ Flickable {
     contentHeight: col.implicitHeight + 48
     clip: true
 
-    // Parsed out of hypr/modules/binds.lua rather than transcribed by hand —
+    // Parsed out of hypr/keybinds.lua rather than transcribed by hand —
     // the old list was a static copy that drifted from the real config the
     // moment a bind changed. See scripts/parse-binds.py for why this is a
     // textual parse and not a Lua evaluation.
@@ -38,7 +38,7 @@ Flickable {
             width: parent.width
             eyebrow: "Hyprland"
             title: "Keybindings"
-            description: "Read live from hypr/modules/binds.lua."
+            description: "Read live from hypr/keybinds.lua."
         }
 
         SettingsSection {

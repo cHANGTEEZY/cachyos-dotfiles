@@ -14,3 +14,4 @@ singleton WorldClock 1.0 WorldClock.qml
 singleton ClipboardHistory 1.0 ClipboardHistory.qml
 singleton Session 1.0 Session.qml
 singleton DockPins 1.0 DockPins.qml
+singleton StageManager 1.0 StageManager.qml
