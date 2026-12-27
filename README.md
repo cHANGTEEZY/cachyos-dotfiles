@@ -19,9 +19,9 @@
 
 This repository includes the [Quickshell interface](config/quickshell/liquid-glass), [Hyprland Lua configuration](config/hypr), application settings and a desktop installer. The banner illustrates the menu bar, preview strip and dock.
 
-[![Watch After Hours — the Liquid Glass wallpaper picker over a nighttime campsite](docs/images/after-hours.jpg)](https://raw.githubusercontent.com/cHANGTEEZY/cachyos-dotfiles/main/docs/videos/after-hours.mp4)
+![After Hours — animated tour of Liquid Glass, Stage Manager and the Chapple lock screen](docs/images/after-hours.webp)
 
-**[Watch After Hours · Chapple Edition](https://raw.githubusercontent.com/cHANGTEEZY/cachyos-dotfiles/main/docs/videos/after-hours.mp4)** · 43 seconds · 720p · Silent
+**After Hours · Chapple Edition** · 43 seconds · [Download the 720p MP4](https://raw.githubusercontent.com/cHANGTEEZY/cachyos-dotfiles/main/docs/videos/after-hours.mp4)
 
 See the wallpaper picker, CommandSpace, Stage Manager, menu bar and dock in action. The tour ends with the animated terminal screensaver and the handwritten Chapple lock screen.
 
