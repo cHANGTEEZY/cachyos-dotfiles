@@ -296,8 +296,6 @@ Item {
                     radius: 6
                     anchors.verticalCenter: parent.verticalCenter
                     color: mac.ccOpen ? Qt.rgba(1, 1, 1, 0.22) : (ccHover.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent")
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, mac.ccOpen ? 0.9 : 0.75)
 
                     Icon {
                         anchors.centerIn: parent
