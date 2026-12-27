@@ -226,6 +226,44 @@ Item {
                         screen: mac.screen
                         tickColor: Qt.rgba(1, 1, 1, 0.5)
                     }
+
+                    // Stage Manager. The stacked cards match the strip that
+                    // appears on the left while it is on.
+                    Item {
+                        width: 22
+                        height: 22
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 6
+                            color: "#ffffff"
+                            opacity: StageManager.enabled ? 0.22 : (stageHover.hovered ? 0.12 : 0)
+                        }
+                        Rectangle {
+                            x: 3
+                            y: 7
+                            width: 8
+                            height: 10
+                            radius: 2
+                            color: "transparent"
+                            border.width: 1.4
+                            border.color: "#ffffff"
+                            opacity: 0.7
+                        }
+                        Rectangle {
+                            x: 9
+                            y: 5
+                            width: 10
+                            height: 12
+                            radius: 2
+                            color: "transparent"
+                            border.width: 1.4
+                            border.color: "#ffffff"
+                        }
+                        HoverHandler { id: stageHover }
+                        TapHandler { onTapped: StageManager.toggle() }
+                    }
                 }
             }
 

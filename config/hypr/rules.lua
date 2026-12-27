@@ -11,7 +11,7 @@ hl.layer_rule({
 -- Liquid glass panels: blur the wallpaper and windows behind them.
 hl.layer_rule({
     name = "quickshell-glass",
-    match = { namespace = "^quickshell-(bar|dock|shade|launcher|notification-popup|osd)$" },
+    match = { namespace = "^quickshell-(bar|dock|shade|launcher|notification-popup|osd|stagemanager)$" },
     blur = true,
     ignore_alpha = 0.2,
 })

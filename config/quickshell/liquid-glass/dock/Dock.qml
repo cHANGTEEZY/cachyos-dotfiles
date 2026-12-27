@@ -205,6 +205,9 @@ PanelWindow {
     }
     property string _appsSignature: ""
     function activateApp(app) {
+        // A parked Stage Manager window is focused but not on screen, so the
+        // dock asks Stage Manager to bring that app back onto the workspace.
+        if (StageManager.enabled && StageManager.showApp(app.key)) return
         const tops = Hyprland.toplevels ? Hyprland.toplevels.values : []
         let fallback = null
         for (let i = 0; i < tops.length; i++) {

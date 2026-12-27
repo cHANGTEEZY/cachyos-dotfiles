@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract keybindings from hypr/modules/binds.lua as JSON.
+"""Extract keybindings from hypr/keybinds.lua as JSON.
 
 The bindings are Lua calls, not config lines, so there is nothing to query at
 runtime — `hyprctl binds` reports the dispatchers but not the human-readable
@@ -57,6 +57,7 @@ def directional(disp, args):
 # Recognisable programs inside long shell one-liners.
 PROGRAM_HINTS = [
     ("ipc call clipboard", "Clipboard history"),
+    ("ipc call stagemanager", "Stage Manager"),
     ("grim", "Screenshot to clipboard"),
     ("slurp", "Screenshot to clipboard"),
     ("hyprlock", "Lock screen"),
@@ -120,7 +121,7 @@ def describe(disp, args, locals_map):
 
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else (
-        os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "hypr/modules/binds.lua"))
+        os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "hypr/keybinds.lua"))
     try:
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
