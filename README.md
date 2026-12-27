@@ -1,147 +1,185 @@
-# CachyOS Hyprland dotfiles
+<h1 align="center">
+  <img src="docs/images/liquid-glass.svg" alt="Liquid Glass" width="100%">
+</h1>
 
-A Hyprland desktop for CachyOS built on the [43PR Lua configuration](https://github.com/43PR/dotfiles). Liquid Glass provides the menu bar, dock, Spotlight, clipboard history and optional Stage Manager.
+<p align="center">
+  A Quickshell desktop for Hyprland on CachyOS and Arch Linux.
+</p>
 
-[Installation](#install) · [Stage Manager](docs/stage-manager.md) · [Keyboard shortcuts](#keybindings) · [Releases](https://github.com/cHANGTEEZY/cachyos-dotfiles/releases)
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#keybindings">Shortcuts</a> ·
+  <a href="#customize">Customize</a> ·
+  <a href="docs/stage-manager.md">Stage Manager guide</a> ·
+  <a href="https://github.com/cHANGTEEZY/cachyos-dotfiles/releases">Releases</a>
+</p>
 
-## Stage Manager
+**Liquid Glass** brings app switching, search and desktop controls into one shell. Keep a browser and editor side by side with Hyprland's tiling layout, or turn on Stage Manager to focus on one app at a time. Toggle it off to bring the other windows back.
 
-Open two different apps on the same numbered workspace and press **Super + Shift + M**. The focused app stays in view. Click a preview on the left or an app in the dock to switch without moving the pointer. Press the shortcut again to restore the windows.
+This repository includes the [Quickshell interface](config/quickshell/liquid-glass), [Hyprland Lua configuration](config/hypr), application settings and a desktop installer. The banner illustrates the menu bar, preview strip and dock.
 
-Stage Manager is disabled by default. See the [user guide](docs/stage-manager.md) for examples, recovery steps and the IPC commands.
+## Features
+
+### Stage Manager
+
+Open two different apps on the same numbered workspace and press **Super + Shift + M**. The focused app stays in view. Other apps appear as tilted previews along the left edge, with windows from the same app stacked together.
+
+- **Switch with a click.** Select a preview or dock icon to bring an app forward. Keyboard focus follows the app while the pointer stays where you clicked.
+- **Pick up where you left off.** Recent snapshots appear while fresh frames load. Each preview updates independently, so a slow window doesn't hold up the entire strip.
+- **Return to tiling.** Toggle Stage Manager off to restore windows to their workspaces. The menu bar excludes the hidden parking workspace and clears the highlight on empty workspaces.
+
+Stage Manager starts disabled. The preview strip runs separately from the menu bar and dock, with an icon fallback if capture fails. See the [Stage Manager guide](docs/stage-manager.md) for recovery steps and IPC commands.
+
+### Spotlight and clipboard history
+
+Press **Super + Space** to open Spotlight. Press **Tab** to switch between app search and clipboard history, or go straight to the clipboard with **Super + V**.
+
+| Try this | What happens |
+| --- | --- |
+| Type part of an app name | Search apps by name or keyword, with support for typos. Press **Ctrl + D** to pin or unpin the selected app. |
+| Enter `5 km to miles` or `144 / 12` | Preview the result and press **Enter** to copy it. |
+| Type `> date` | Run a shell command with **Enter**. |
+| Search for `lock`, `sleep` or `settings` | Run a session action or open Control Center. |
+| Search clipboard history | Copy an entry with **Enter**, remove it with **Delete**, or press **Ctrl + Shift + Delete** to open the clear-history prompt. |
+
+### Dock, menu bar and Control Center
+
+| Surface | What you can do |
+| --- | --- |
+| **Dock** | Drag icons to reorder them. Right-click an app to keep it in the dock, remove it or quit it. |
+| **Menu bar** | Switch workspaces, manage Wi-Fi and Bluetooth, adjust sound, control playback or click the date to open the world clock. |
+| **Control Center** | Press **Super + I** to choose a theme, adjust typography and motion, configure displays or look up shortcuts. |
+| **Lock screen** | Press **Super + L** to lock with Liquid Glass. The startup script falls back to hyprlock if the Quickshell lock screen fails to load. |
 
 ## Install
 
-Start with CachyOS or Arch Linux, Git and `yay`. Review the [installer](install.sh) and [package lists](packages) before running it. The installer backs up conflicting paths and links files directly from this checkout, including shell and Git configuration. Keep the checkout in place and review `home/.gitconfig` before using Git.
+Start with **CachyOS or Arch Linux**, Git and `yay`. The configuration uses Hyprland's Lua API and a UWSM session. The default installer reads the [desktop package list](packages/desktop.txt) and [AUR package list](packages/aur.txt).
+
+> [!IMPORTANT]
+> The [installer](install.sh) replaces matching configuration paths with symlinks to this checkout. It moves existing paths to timestamped backups such as `~/.config/hypr.bak.<timestamp>`. Review [home/](home) first, especially `home/.gitconfig` and the shell startup files. Keep the checkout in place after installation.
+
+### 1. Get the dotfiles
 
 ```bash
 git clone https://github.com/cHANGTEEZY/cachyos-dotfiles.git ~/cachyos-dotfiles
 cd ~/cachyos-dotfiles
+```
+
+### 2. Match the configuration to your machine
+
+- **Display** — Edit `MONITOR1`, `mode`, `position` and `scale` in [hyprland.lua](config/hypr/hyprland.lua). The included profile uses `DP-1` at `2560x1440@170`. In an existing Hyprland session, `hyprctl monitors` lists your outputs.
+- **Browser** — The default package list includes Zen. **Super + W** looks for Brave. Install Brave separately or change the browser binding in [keybinds.lua](config/hypr/keybinds.lua).
+- **Git identity** — Replace the name and email in `home/.gitconfig` with your own, or move that file out of `home/` to keep your existing Git configuration.
+
+### 3. Run the installer
+
+```bash
 ./install.sh
 ```
 
-The default installation uses `packages/desktop.txt` and `packages/aur.txt`. Choose one of the following options to change the installation.
+<details>
+<summary>Installation options</summary>
 
-```bash
-./install.sh --configs-only   # link configs, skip packages
-./install.sh --full           # also install every explicit package from this machine
-./install.sh --yes            # skip the confirmation prompt
-```
-
-Before the first login on another computer, edit the monitor in `config/hypr/hyprland.lua`. This machine uses `DP-1` at `2560x1440@170`.
-
-Wallpapers are not in the repo. Put them in `~/Pictures/Wallpapers`. The lock screen looks for `~/Pictures/Wallpapers/wallhaven-72qq29.png` until you pick another one with Super+Shift+W.
-
-Log out and start the Hyprland UWSM session.
-
-## This setup
-
-| Piece | Choice |
+| Option | Effect |
 | --- | --- |
-| Session | Hyprland with Lua configuration, UWSM |
-| Mod key | Super |
-| Terminal | Alacritty (JetBrainsMono Nerd Font, opacity 0.8) |
-| File manager | Dolphin |
-| Browser | Brave |
-| Editor shortcut | GNOME Text Editor |
-| Calculator | GNOME Calculator |
-| Launcher | Spotlight for apps and commands, Rofi for emoji |
-| Desktop shell | Quickshell Liquid Glass menu bar and dock |
-| Notifications | dunst |
-| Power menu | wlogout |
-| Wallpaper | `awww`, picker is Quickshell hyprquickpaper |
-| Lock | hyprlock, idle via hypridle |
-| Shell | zsh + Powerlevel10k (`cachyos-zsh-config`) |
-| GTK | Adwaita, dark, Papirus-Dark icons, Madara-Kunai cursor (48) |
-| Layout | dwindle, 3px gaps, 8px rounding, blur on |
+| `--configs-only` | Link the configuration files and cursor theme without installing packages. |
+| `--full` | Also install the full [pacman](packages/explicit-pacman.txt) and [AUR](packages/explicit-aur.txt) package snapshots, including software unrelated to the desktop. |
+| `--yes` | Skip confirmation prompts. |
 
-`packages/explicit-pacman.txt` and `packages/explicit-aur.txt` are the full explicitly installed lists from this machine. `./install.sh --full` installs those too. The default run only installs `packages/desktop.txt` and `packages/aur.txt`.
+</details>
 
-AUR packages that were installed but are not started by this rice (Caelestia, WhiteSur, bun, and the extra fonts) stay in `packages/explicit-aur.txt`.
+### 4. Start the desktop
+
+Log out and select **Hyprland (UWSM)** at login. Liquid Glass starts with the session. Add your own images to `~/Pictures/Wallpapers` and press **Super + Shift + W** to choose one. Wallpapers are not bundled.
+
+Press **Super + I** and choose **Current** or **Editorial Mono** for the menu bar and dock shown above. Open a terminal with **Super + Return**, then Dolphin with **Super + E**. Press **Super + Shift + M** to try Stage Manager.
 
 ## Keybindings
 
-Super is the main modifier. Workspaces 1–9 are the number row. `0` is workspace 10 in the loops, and this config sets `NUM_WPM` to 9, so keys 1–9 are the ones in use.
+**Super** is the Windows or Meta key. Browse shortcuts in Control Center or edit the [keybindings file](config/hypr/keybinds.lua).
 
-### Windows
-
-| Keys | Action |
+| Shortcut | Action |
 | --- | --- |
-| Super + Q | Close window |
-| Super + Escape | Kill the Hyprland client |
-| Super + arrows | Move focus |
-| Super + Shift + arrows | Move window |
-| Super + Alt + Space | Float |
-| Super + F | Fullscreen |
-| Super + D | Maximize |
-| Super + J | Toggle split |
-| Super + mouse drag | Move window |
-| Super + right click drag | Resize window |
-| Alt + Tab / Super + Tab | Next window |
-| Super + Minus / Plus | Cursor zoom |
+| **Super + Space** | Open Spotlight |
+| **Super + V** | Open clipboard history |
+| **Super + Shift + M** | Toggle Stage Manager |
+| **Super + I** | Open Control Center |
+| **Super + Return** | Open Alacritty |
+| **Super + E** | Open Dolphin |
+| **Super + 1–9** | Switch to a numbered workspace |
+| **Super + Shift + 1–9** | Move the focused window to a workspace |
+| **Super + Q** | Close the focused window |
+| **Super + L** | Lock the session |
 
-### Launchers
+<details>
+<summary>Windows, workspaces and gestures</summary>
 
-| Keys | Action |
+| Shortcut | Action |
 | --- | --- |
-| Super + Return | Alacritty |
-| Super + E | Dolphin |
-| Super + T | GNOME Text Editor |
-| Super + W | Brave (go to the workspace where it is open) |
-| Super + C | Calculator |
-| Super + Space | Spotlight: search apps and system actions (Lock, Sleep, Restart, Shut Down, Log Out, Settings), type a sum or a conversion such as `5 km to miles` and press Enter to copy the answer, `>` runs a command, Ctrl+D keeps the selected app in the dock (or takes it out). Tab switches to the clipboard history |
-| Super + Period | Rofi emoji |
-| Super + V | Clipboard history, in the same panel as Spotlight: type to search, Enter or click to copy, Delete to remove an entry, Ctrl+Shift+Delete to clear all. Tab switches to apps |
-| Super + Shift + M | Toggle [Stage Manager](docs/stage-manager.md) |
-| Super + X | PulseAudio volume control |
-| Super + Z | Toggle opacity |
-| Ctrl + Shift + Escape | btop |
-
-### Workspaces
-
-| Keys | Action |
-| --- | --- |
-| Super + 1–9 | Focus workspace |
-| Super + Shift + 1–9 | Move window to workspace |
-| Super + Ctrl + Left / Right | Previous / next workspace |
-| Super + Ctrl + Down | Empty workspace on this monitor |
-| Super + scroll | Previous / next workspace |
+| Super + Arrow keys | Move focus |
+| Super + Shift + Arrow keys | Move a window |
+| Alt + Tab or Super + Tab | Cycle windows |
+| Super + Left drag / Right drag | Move / resize a window |
+| Super + Alt + Space | Toggle floating mode |
+| Super + F / Super + D | Toggle fullscreen / maximize |
+| Super + J | Toggle split direction |
+| Super + Escape | Start Hyprland's window kill tool |
+| Super + Minus / Plus | Zoom out / in |
+| Super + Ctrl + Left / Right or Super + Scroll | Switch to the previous / next workspace |
+| Super + Ctrl + Down | Open an empty workspace on this monitor |
 | Super + Shift + S | Toggle the scratchpad |
-| Super + Ctrl + S | Send window to the scratchpad |
+| Super + Ctrl + S | Send a window to the scratchpad |
+| Four-finger horizontal swipe | Switch workspaces |
+| Three-finger swipe down / up / left | Close / toggle fullscreen / toggle floating mode |
 
-### Capture, theme, session
+</details>
 
-| Keys | Action |
+<details>
+<summary>Apps, capture and session controls</summary>
+
+| Shortcut | Action |
 | --- | --- |
-| Super + S / Print | Screenshot a region to the clipboard |
-| Super + Print | Screenshot the active monitor |
-| Super + P | Color picker (`hyprpicker`) |
-| Super + Shift + W | Wallpaper picker |
-| Super + A | Pop the last notification |
-| Super + L | Lock |
+| Super + W | Focus an open Brave window or launch Brave |
+| Super + T / Super + C | Open GNOME Text Editor / Calculator |
+| Super + Shift + Space | Toggle the command palette |
+| Super + Period | Open the Rofi emoji picker |
+| Super + X | Open the volume mixer |
+| Super + Z | Toggle window opacity |
+| Ctrl + Shift + Escape | Open btop |
+| Super + S or Print | Copy a selected region to the clipboard |
+| Super + Print | Copy the active monitor to the clipboard |
+| Super + P | Pick a color with hyprpicker |
+| Super + Shift + W | Choose a wallpaper |
+| Super + A | Recall the last notification with dunst |
 | Super + Shift + L | Preview the screensaver |
-| Super + Alt + C | Power menu |
+| Super + Alt + C | Open the power menu |
 
-Media keys, volume, and brightness keys are bound too. Four-finger horizontal swipe changes workspace. Three-finger down closes, up fullscreens, left floats.
+The media keys control playback, volume, microphone mute and brightness.
 
-## Layout
+</details>
 
-```
-config/          linked to ~/.config
-  hypr/          Hyprland Lua config, keybinds, rules, lock, idle, scripts
-  waybar/        previous top bar, not started
-  quickshell/    Liquid Glass shell, Stage Manager, wallpaper picker
-  rofi/ dunst/ wlogout/ alacritty/ kitty/ fuzzel/
-  gtk-3.0/ gtk-4.0/ btop/ cava/ fish/ fontconfig/
-home/            .zshrc .zprofile .p10k.zsh .gtkrc-2.0 .gitconfig
-share/icons/     Madara-Kunai cursor theme
-packages/        pacman and AUR lists
-install.sh
-```
+## Customize
 
-## Left out on purpose
+Use **Control Center → Appearance** to change the preset, accent color, typography, corner shape and motion. **Current** and **Editorial Mono** use the glass menu bar and dock. **Material You** and **Gruvbox Material** use the bar and notification shade.
 
-- Wallpapers (`~/Pictures/Wallpapers`, about 126 MB)
-- Browser, Discord, Cursor, and Steam profiles
-- Neovim. `~/.config/nvim` is a broken symlink to `~/Developer/neovim-config-ctz`, and that directory is not on this machine
-- Caches, history, and `__pycache__`
+| To change | Start here |
+| --- | --- |
+| Themes and color palettes | [Theme presets](config/quickshell/liquid-glass/themes/presets) |
+| Menu bar, launcher or dock | [Liquid Glass developer overview](config/quickshell/liquid-glass/README.md) |
+| Monitor layout, gestures or startup apps | [Hyprland configuration](config/hypr/hyprland.lua) |
+| Window behavior and layer effects | [Window rules](config/hypr/rules.lua) |
+| Terminal and shell | [Alacritty](config/alacritty) · [Zsh](home/.zshrc) · [Powerlevel10k](home/.p10k.zsh) |
+| Icons and cursor | [Madara-Kunai cursor theme](share/icons/Madara-Kunai) |
+
+## Troubleshooting
+
+**The menu bar or dock is missing.** Check the selected preset first. Inside Hyprland, run `qs list -a`. If Liquid Glass is absent, start it with `qs -c liquid-glass -d`. The `-d` flag lets you close the terminal without stopping the shell.
+
+**Stage Manager shows an icon or no strip.** Open two different apps on the same numbered workspace and leave fullscreen. Window previews require a version of `grim` with the `-T` option. Check `grim -h` and see the [recovery guide](docs/stage-manager.md#commands-and-recovery) if windows remain hidden.
+
+**A shortcut changed but still runs the old action.** Run `hyprctl reload` after editing the Lua bindings.
+
+---
+
+Built on [43PR's Hyprland configuration](https://github.com/43PR/dotfiles). Explore the [Liquid Glass 1.5.0 release notes](docs/v1.5.0.md) or [report an issue](https://github.com/cHANGTEEZY/cachyos-dotfiles/issues).
