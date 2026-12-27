@@ -6,7 +6,7 @@ import "../components"
 import "../themes"
 
 // One screen of the lock, layout A ("Signature"): the wallpaper blurred
-// behind glass, "Not Apple" writing itself in the middle, date and time
+// behind glass, "Chapple" writing itself in the middle, date and time
 // small at the top, and the password field as the dock capsule, where the
 // dock sits.
 Item {
@@ -77,8 +77,8 @@ Item {
         font.weight: Font.Light
     }
 
-    // ── "Not Apple" ──────────────────────────────────────────────────
-    NotApple {
+    // ── "Chapple" ──────────────────────────────────────────────────
+    Chapple {
         id: word
         width: Math.min(860, surf.width * 0.52)
         height: width / 3
