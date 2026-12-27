@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "../components"
+import "../services"
 import "../themes"
 
 // Workspace row: a dim tick per workspace and one lit bar that flows
@@ -39,17 +40,30 @@ Item {
         const mon = root.monitor
         if (!mon) return []
         const all = Hyprland.workspaces ? Hyprland.workspaces.values : []
-        return all.filter(ws => ws.monitor === mon)
-                  .sort((a, b) => a.id - b.id)
-                  .slice(0, barConfig.workspaceCount)
+        // Special workspaces (including the parking area) never occupy a slot.
+        const list = all.filter(ws => ws.monitor === mon && ws.name !== "special"
+                                && !ws.name.startsWith("special:") && ws.id !== -99)
+                        .sort((a, b) => a.id - b.id)
+        const focus = list.indexOf(mon.activeWorkspace)
+        const first = Math.max(0, focus - barConfig.workspaceCount + 1)
+        return list.slice(first, first + barConfig.workspaceCount)
     }
 
     readonly property int slotWidth: 18
     readonly property int slotSpacing: 4
     readonly property int activeIndex: {
-        const list = root.ownWorkspaces
-        for (let i = 0; i < list.length; i++) if (list[i].focused) return i
-        return -1
+        const ws = root.monitor?.activeWorkspace
+        const index = root.ownWorkspaces.indexOf(ws)
+        if (index < 0) return -1
+        // Only real, mapped windows count. Saved destinations may outlive
+        // windows and are deliberately excluded from the bar.
+        const snapshot = StageManager.state
+        const occupied = snapshot && ws.id > 0
+            ? snapshot.occupied.includes(ws.name)
+            : ws.toplevels.values.some(t => t.workspace === ws
+                && t.lastIpcObject?.mapped !== false && !t.lastIpcObject?.hidden
+                && t.lastIpcObject?.class !== "org.changteezy.screensaver")
+        return occupied ? index : -1
     }
 
     implicitWidth: row.implicitWidth
@@ -83,7 +97,11 @@ Item {
                     anchors.fill: parent
                     anchors.margins: -4
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: slot.modelData.activate()
+                    onClicked: {
+                        const ws = slot.modelData
+                        const target = ws.id > 0 ? String(ws.id) : JSON.stringify("name:" + ws.name)
+                        Hyprland.dispatch("hl.dsp.focus({ workspace = " + target + " })")
+                    }
                 }
             }
         }

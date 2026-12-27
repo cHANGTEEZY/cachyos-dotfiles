@@ -159,11 +159,13 @@ hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("grim -o \"$(hyprctl activeworksp
 
 -- Theming and Wallpaper
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/hyprquickpaper.sh"))
-hl.bind(mainMod .. " + ALT + W",   hl.dsp.exec_cmd("sh -c 'pgrep -x waybar >/dev/null && pkill waybar || nohup waybar >/dev/null 2>&1 &'"))
 
 -- Clipboard history: the launcher's second mode. Search, re-copy and delete
 -- what cliphist recorded.
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs -c liquid-glass ipc call clipboard toggle"))
+-- Stage Manager: the focused app stays on the workspace, the others sit in
+-- a strip of live thumbnails on the left.
+hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("qs -c liquid-glass ipc call stagemanager toggle"))
 
 -- Notifications
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("dunstctl history-pop"))
