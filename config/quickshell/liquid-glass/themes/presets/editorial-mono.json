@@ -1,6 +1,8 @@
 {
   "name": "Editorial Mono",
   "description": "Near-black and off-white with one cool accent. Glass edges that catch the light, liquid motion.",
+  "wallpaper": "editorial-mono.jpg",
+  "wallpaperLight": "editorial-mono-light.jpg",
   "font": "JetBrainsMono Nerd Font",
   "shape": [
     3,
@@ -9,6 +11,7 @@
     16,
     22
   ],
+  "glassRadius": 1.0,
   "glow": {
     "enabled": false,
     "spread": 0,
@@ -138,6 +141,31 @@
         "#a9a9a4",
         "#b0b0ab",
         "#c8c8c3"
+      ]
+    },
+    "light": {
+      "background": "#f6f6f3",
+      "foreground": "#2b2b2e",
+      "cursor": "#2f4fbf",
+      "selectionBackground": "#d6dcf2",
+      "selectionForeground": "#2b2b2e",
+      "colors": [
+        "#e4e4e0",
+        "#b3261e",
+        "#2e6b36",
+        "#7a5b00",
+        "#2f4fbf",
+        "#6b4a8f",
+        "#2f6b73",
+        "#6b6b70",
+        "#85857f",
+        "#b3261e",
+        "#2e6b36",
+        "#7a5b00",
+        "#2f4fbf",
+        "#6b4a8f",
+        "#2f6b73",
+        "#141416"
       ]
     }
   },

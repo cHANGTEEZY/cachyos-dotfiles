@@ -36,7 +36,7 @@ Rectangle {
 
     width: 300
     height: loader.item ? loader.item.implicitHeight + 16 : 0
-    radius: 14
+    radius: Material3.glassRadius(14)
     color: Material3.glassTint
     border.width: 1
     border.color: Material3.glassBorder
@@ -61,7 +61,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             radius: 10
-            color: toggle.on ? "#0a84ff" : Qt.rgba(1, 1, 1, 0.2)
+            color: toggle.on ? Material3.primary : Material3.glassFill(0.2)
             Behavior on color { ColorAnimation { duration: Material3.durationShort } }
         }
         Rectangle {
@@ -70,7 +70,7 @@ Rectangle {
             width: 16
             height: 16
             radius: 8
-            color: "#ffffff"
+            color: toggle.on ? Material3.on.primary : "#fefefe"
             Behavior on x { NumberAnimation { duration: Material3.durationShort; easing.type: Easing.OutCubic } }
         }
         TapHandler { onTapped: toggle.toggled() }
@@ -93,7 +93,7 @@ Rectangle {
             anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             text: title.text
-            color: "#f5f5f7"
+            color: Material3.glassInk
             font.family: Material3.fontFamily
             font.pixelSize: 13
             font.weight: Font.DemiBold
@@ -104,7 +104,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             visible: title.value !== ""
             text: title.value
-            color: Qt.rgba(1, 1, 1, 0.55)
+            color: Material3.glassDim
             font.family: Material3.fontFamily
             font.pixelSize: 13
         }
@@ -129,7 +129,7 @@ Rectangle {
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             height: 1
-            color: Qt.rgba(1, 1, 1, 0.12)
+            color: Material3.glassFill(0.12)
         }
     }
 
@@ -144,7 +144,7 @@ Rectangle {
             anchors.left: parent.left
             anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            color: Qt.rgba(1, 1, 1, 0.55)
+            color: Material3.glassDim
             font.family: Material3.fontFamily
             font.pixelSize: 11
             font.weight: Font.DemiBold
@@ -164,14 +164,14 @@ Rectangle {
             anchors.leftMargin: 8
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            color: Qt.rgba(1, 1, 1, 0.55)
+            color: Material3.glassDim
             font.family: Material3.fontFamily
             font.pixelSize: 12
             elide: Text.ElideRight
         }
     }
 
-    // A network, device or output: a round icon that turns blue when it is
+    // A network, device or output: a round icon that takes the accent when it is
     // the one in use, its name, and an optional detail and trailing icon.
     component Entry: Item {
         id: entry
@@ -187,8 +187,8 @@ Rectangle {
 
         Rectangle {
             anchors.fill: parent
-            radius: 8
-            color: "#ffffff"
+            radius: Material3.glassRadius(8)
+            color: Material3.glassWash
             opacity: entryHover.hovered ? 0.1 : 0
         }
         Rectangle {
@@ -199,14 +199,14 @@ Rectangle {
             width: 26
             height: 26
             radius: 13
-            color: entry.lit ? "#0a84ff" : Qt.rgba(1, 1, 1, 0.14)
+            color: entry.lit ? Material3.primary : Material3.glassFill(0.14)
 
             Icon {
                 anchors.centerIn: parent
                 name: entry.iconName
                 size: 14
                 fill: true
-                color: "#ffffff"
+                color: entry.lit ? Material3.on.primary : Material3.glassInk
             }
         }
         Column {
@@ -219,7 +219,7 @@ Rectangle {
             Text {
                 width: parent.width
                 text: entry.label
-                color: "#f5f5f7"
+                color: Material3.glassInk
                 font.family: Material3.fontFamily
                 font.pixelSize: 13
                 elide: Text.ElideRight
@@ -229,7 +229,7 @@ Rectangle {
                 width: parent.width
                 visible: entry.detail !== ""
                 text: entry.detail
-                color: Qt.rgba(1, 1, 1, 0.55)
+                color: Material3.glassDim
                 font.family: Material3.fontFamily
                 font.pixelSize: 10
                 elide: Text.ElideRight
@@ -244,7 +244,7 @@ Rectangle {
             visible: entry.trailingIcon !== ""
             name: entry.trailingIcon !== "" ? entry.trailingIcon : "circle"
             size: 12
-            color: Qt.rgba(1, 1, 1, 0.55)
+            color: Material3.glassDim
         }
         HoverHandler { id: entryHover }
         TapHandler { onTapped: entry.tapped() }
@@ -261,8 +261,8 @@ Rectangle {
 
         Rectangle {
             anchors.fill: parent
-            radius: 8
-            color: "#ffffff"
+            radius: Material3.glassRadius(8)
+            color: Material3.glassWash
             opacity: actionHover.hovered ? 0.1 : 0
         }
         Text {
@@ -270,7 +270,7 @@ Rectangle {
             anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             text: action.label
-            color: "#f5f5f7"
+            color: Material3.glassInk
             font.family: Material3.fontFamily
             font.pixelSize: 13
         }

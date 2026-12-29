@@ -18,6 +18,8 @@ method = ncurses
 style = stereo
 
 [color]
+# Written by the shell for the active theme. The gradient below is the fallback.
+theme = 'quickshell'
 # Color gradient for bars using template variables
 gradient = 1
 gradient_count = 8

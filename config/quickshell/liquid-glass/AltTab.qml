@@ -77,7 +77,7 @@ PanelWindow {
         anchors.centerIn: parent
         width: Math.min(overlay.width - 80, Math.max(320, row.implicitWidth + 36))
         height: 168
-        radius: 22
+        radius: Material3.glassRadius(22)
         color: Material3.glassTint
         border.width: 1
         border.color: Material3.glassBorder
@@ -124,10 +124,10 @@ PanelWindow {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 16
-                                color: tile.active ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.05)
+                                radius: Material3.glassRadius(16)
+                                color: Material3.glassFill(tile.active ? 0.16 : 0.05)
                                 border.width: tile.active ? 2 : 1
-                                border.color: tile.active ? "#f2ffffff" : "#55ffffff"
+                                border.color: tile.active ? Material3.primary : Material3.glassFill(0.25)
                             }
                             Image {
                                 anchors.centerIn: parent
@@ -143,7 +143,7 @@ PanelWindow {
                                 anchors.centerIn: parent
                                 visible: tile.icon === ""
                                 text: overlay.labelFor(tile.modelData.app).slice(0, 1).toUpperCase()
-                                color: "white"
+                                color: Material3.glassInk
                                 font.pixelSize: 28
                                 font.family: Material3.fontFamily
                             }
@@ -163,7 +163,7 @@ PanelWindow {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
-                color: "white"
+                color: Material3.glassInk
                 font.family: Material3.fontFamily
                 font.pixelSize: 14
                 font.weight: Font.Medium

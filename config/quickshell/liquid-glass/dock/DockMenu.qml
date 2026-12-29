@@ -96,7 +96,7 @@ PanelWindow {
         height: (menu.confirming ? confirmCol.implicitHeight + 28 : listCol.implicitHeight + 16)
         x: Math.max(8, Math.min(menu.width - width - 8, menu.anchorX - width / 2))
         y: menu.anchorY - height - 12
-        radius: 14
+        radius: Material3.glassRadius(14)
         color: Material3.glassTint
         border.width: 1
         border.color: Material3.glassBorder
@@ -146,7 +146,7 @@ PanelWindow {
                 bottomPadding: 4
                 text: menu.isTrash ? "Trash" : (menu.app ? menu.app.name : "")
                 elide: Text.ElideRight
-                color: Qt.rgba(1, 1, 1, 0.5)
+                color: Material3.glassDim
                 font.family: Material3.fontFamily
                 font.pixelSize: 12
                 font.weight: Font.Medium
@@ -161,9 +161,9 @@ PanelWindow {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 6
+                        radius: Material3.glassRadius(6)
                         visible: !!modelData.label
-                        color: "#ffffff"
+                        color: Material3.glassWash
                         opacity: rowHover.hovered ? 0.1 : 0
                     }
                     Rectangle {
@@ -174,7 +174,7 @@ PanelWindow {
                         anchors.rightMargin: 8
                         height: 1
                         visible: !modelData.label
-                        color: Qt.rgba(1, 1, 1, 0.14)
+                        color: Material3.glassFill(0.14)
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -182,7 +182,7 @@ PanelWindow {
                         anchors.leftMargin: 12
                         visible: !!modelData.label
                         text: modelData.label || ""
-                        color: "#f5f5f7"
+                        color: Material3.glassInk
                         font.family: Material3.fontFamily
                         font.pixelSize: 13
                     }
@@ -207,7 +207,7 @@ PanelWindow {
             Text {
                 width: parent.width
                 text: "Empty the Trash?"
-                color: "#ffffff"
+                color: Material3.glassInk
                 font.family: Material3.fontFamily
                 font.pixelSize: 14
                 font.weight: Font.Medium
@@ -216,7 +216,7 @@ PanelWindow {
                 width: parent.width
                 text: menu.trashCount === 1 ? "The item in it is deleted for good."
                     : "The " + menu.trashCount + " items in it are deleted for good."
-                color: Qt.rgba(1, 1, 1, 0.65)
+                color: Material3.glassDim
                 font.family: Material3.fontFamily
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
@@ -248,16 +248,16 @@ PanelWindow {
 
         width: buttonText.implicitWidth + 24
         height: 28
-        radius: 8
-        color: danger ? "#ff5f57" : Qt.rgba(1, 1, 1, buttonHover.hovered ? 0.16 : 0.1)
+        radius: Material3.glassRadius(8)
+        color: danger ? Material3.error : Material3.glassFill(buttonHover.hovered ? 0.16 : 0.1)
         border.width: armed ? 2 : 0
-        border.color: Qt.rgba(1, 1, 1, 0.85)
+        border.color: Material3.glassFill(0.85)
 
         Text {
             id: buttonText
             anchors.centerIn: parent
             text: button.label
-            color: "#ffffff"
+            color: button.danger ? Material3.on.error : Material3.glassInk
             font.family: Material3.fontFamily
             font.pixelSize: 13
             font.weight: button.danger ? Font.Medium : Font.Normal

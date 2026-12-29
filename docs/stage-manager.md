@@ -13,7 +13,7 @@ If the browser has two windows, selecting its card brings both back. Choosing a 
 
 ## Requirements and behavior
 
-Use the [repository installation](../README.md#install) with Hyprland's Lua configuration, Python 3, and a Quickshell build compatible with the installed Qt libraries. The shell uses the Hyprland and Wayland modules. Choose **Current** or **Editorial Mono** in Control Center (**Super + I**) for a layout with the dock and menu bar.
+Use the [repository installation](../README.md#install) with Hyprland's Lua configuration, Python 3, and a Quickshell build compatible with the installed Qt libraries. The shell uses the Hyprland and Wayland modules. Every theme keeps the dock and menu bar. Choose one with **Super + Shift + T**.
 
 - The strip appears on the focused monitor when another app group is available. It hides for fullscreen windows, special workspaces and the screensaver.
 - **Alt + Tab** and **Super + Tab** open a switcher of the windows on the current Stage Manager workspace, including parked windows. The switcher stays open while the modifier is held and switches when it is released. Without Stage Manager they keep Hyprland's usual window cycle.

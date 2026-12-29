@@ -23,6 +23,11 @@ ShellRoot {
     // the modifier is held, then commits the highlighted window on release.
     AltTab {}
 
+    // Super+Shift+T. Applies the preset and that theme's default wallpaper.
+    ThemeSwitcher {}
+    DynamicAccent {}
+    Component.onCompleted: Material3.leader = true
+
 
     // One Bar + Shade pair per physical screen — PanelWindows default to a
     // single screen if `screen` isn't bound, which is why the bar previously

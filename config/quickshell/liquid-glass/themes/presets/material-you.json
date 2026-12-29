@@ -1,6 +1,8 @@
 {
   "name": "Material You",
-  "description": "Tinted surfaces, big rounded shapes, accent taken from your wallpaper.",
+  "description": "Tinted surfaces and big rounded glass, with the accent sampled from your wallpaper.",
+  "wallpaper": "material-you.jpg",
+  "wallpaperLight": "material-you-light.jpg",
   "font": "JetBrainsMono Nerd Font",
   "shape": [
     4,
@@ -9,12 +11,13 @@
     16,
     28
   ],
+  "glassRadius": 1.35,
   "glow": {
     "enabled": false,
     "spread": 0,
     "strength": 0
   },
-  "surfaceTint": 0.06,
+  "surfaceTint": 0.09,
   "dynamicColor": true,
   "defaultAccent": "peach",
   "accents": [
@@ -135,7 +138,7 @@
         "#ffb1c8",
         "#8bd6b4",
         "#d8c2bb",
-        "#53433e",
+        "#8a756e",
         "#ffdad6",
         "#d4eba4",
         "#ffdf9e",
@@ -144,7 +147,36 @@
         "#a7f2cf",
         "#f1dfd9"
       ]
+    },
+    "light": {
+      "background": "#fff8f6",
+      "foreground": "#231917",
+      "cursor": "#8f4c34",
+      "selectionBackground": "#f5d5ca",
+      "selectionForeground": "#231917",
+      "colors": [
+        "#f5ded7",
+        "#ba1a1a",
+        "#4c662b",
+        "#7a5900",
+        "#33618d",
+        "#984061",
+        "#1f6a4e",
+        "#7d6a64",
+        "#85736e",
+        "#ba1a1a",
+        "#4c662b",
+        "#7a5900",
+        "#33618d",
+        "#984061",
+        "#1f6a4e",
+        "#231917"
+      ]
     }
   },
-  "fontMono": "JetBrainsMono Nerd Font"
+  "fontMono": "JetBrainsMono Nerd Font",
+  "effects": {
+    "chromeEdges": true
+  },
+  "icons": "lucide"
 }

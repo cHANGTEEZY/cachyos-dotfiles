@@ -2,3 +2,12 @@
 __pycache__/
 *.pyc
 lock-wallpaper
+
+# Written by the shell for the active theme (liquid-glass/scripts/apply-theme.py)
+config/alacritty/theme.toml
+config/kitty/theme-colors.conf
+config/gtk-3.0/theme.css
+config/gtk-4.0/theme.css
+config/rofi/theme.rasi
+config/dunst/dunstrc.d/50-theme.conf
+config/qt6ct/colors/liquid-glass.conf

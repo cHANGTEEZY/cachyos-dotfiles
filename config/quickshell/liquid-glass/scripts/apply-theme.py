@@ -5,11 +5,22 @@ Material3.qml calls this after every saved theme change, passing the palette
 it has already resolved (preset + accent + mode) as one JSON argument. Each
 target is a small file the program's own config includes:
 
-  Hyprland  ~/.config/hypr/modules/theme_colors.lua  (merged by m3colors.lua)
-  hyprlock  ~/.config/hypr/theme-colors.conf          (`source =` it)
-  kitty     ~/.config/kitty/theme-colors.conf         (`include` it last)
-  starship  ~/.config/starship/theme.toml             (STARSHIP_CONFIG points at it)
-  btop      ~/.config/btop/themes/quickshell.theme     (color_theme = "quickshell")
+  Hyprland   ~/.config/hypr/modules/theme_colors.lua  (merged by m3colors.lua)
+  hyprlock   ~/.config/hypr/theme-colors.conf         (`source =` it)
+  Alacritty  ~/.config/alacritty/theme.toml           (`import`)
+  kitty      ~/.config/kitty/theme-colors.conf        (`include` it last)
+  btop       ~/.config/btop/themes/quickshell.theme   (color_theme = "quickshell")
+  cava       ~/.config/cava/themes/quickshell         (theme = 'quickshell')
+  GTK 3/4    ~/.config/gtk-{3,4}.0/theme.css          (`@import` it last)
+  rofi       ~/.config/rofi/theme.rasi                (`?import` it last)
+  dunst      ~/.config/dunst/dunstrc.d/50-theme.conf  (read by itself)
+  Zed        ~/.config/zed/themes/liquid-glass.json   (theme "Liquid Glass")
+  Neovim     ~/.local/state/liquid-glass/nvim.json    (custom/plugins/theme.lua)
+  KDE apps   ~/.config/kdeglobals                     (colour groups replaced)
+  Qt apps    ~/.config/qt6ct/colors/liquid-glass.conf (named by qt6ct.conf)
+
+Light and dark also reach every app that follows the desktop setting (GTK 4,
+browsers, Electron) through gsettings, which the portal passes on.
 
 A target is written only if its directory exists, and never over a file this
 script did not create, so it cannot clobber someone's hand-written config.
@@ -61,6 +72,18 @@ def write(path, comment, body):
         fh.write(f"{comment} {MARK} -- edits are overwritten\n{body}")
     os.replace(tmp, path)
     return True
+
+
+def edit(path, pattern, line):
+    """Set one line of a config file that belongs to the user."""
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    new = re.sub(pattern, line, text, flags=re.M)
+    if new != text:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(new)
 
 
 def window_borders(pal, roles):
@@ -133,6 +156,24 @@ def kitty(pal):
         subprocess.run(["pkill", "-USR1", "-x", "kitty"], capture_output=True)
 
 
+def alacritty(pal):
+    """Alacritty watches its imports, so open windows recolour at once."""
+    t = pal.get("terminal")
+    if not t:
+        return
+    names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
+    out = [
+        "[colors.primary]",
+        f'background = "{t["background"]}"', f'foreground = "{t["foreground"]}"',
+        "[colors.cursor]", f'text = "{t["background"]}"', f'cursor = "{t["cursor"]}"',
+        "[colors.selection]",
+        f'text = "{t["selectionForeground"]}"', f'background = "{t["selectionBackground"]}"',
+        "[colors.normal]", *(f'{n} = "{c}"' for n, c in zip(names, t["colors"][:8])),
+        "[colors.bright]", *(f'{n} = "{c}"' for n, c in zip(names, t["colors"][8:16])),
+    ]
+    write(os.path.join(CONFIG, "alacritty/theme.toml"), "#", "\n".join(out) + "\n")
+
+
 def mix(a, b, t):
     """Blend two #rrggbb colours: t=0 gives a, t=1 gives b."""
     a, b = rgb(a), rgb(b)
@@ -170,7 +211,7 @@ def btop(pal, roles):
     body = "\n".join(f'theme[{k}]="{c}"' for k, c in v.items()) + "\n"
     os.makedirs(os.path.join(CONFIG, "btop/themes"), exist_ok=True)
     write(os.path.join(CONFIG, "btop/themes/quickshell.theme"), "#", body)
-    # Point btop at it (btop re-reads its theme when it starts).
+    # Point btop at it. SIGUSR2 makes a running one reload.
     conf = os.path.join(CONFIG, "btop/btop.conf")
     if os.path.isfile(conf):
         with open(conf, encoding="utf-8") as fh:
@@ -179,6 +220,264 @@ def btop(pal, roles):
         if new != text:
             with open(conf, "w", encoding="utf-8") as fh:
                 fh.write(new)
+        subprocess.run(["pkill", "-USR2", "-x", "btop"], capture_output=True)
+
+
+def cava(pal, roles):
+    """Bars climb from the accent to the theme's second and third colours."""
+    stops = [roles["primary"], roles["secondary"], roles["tertiary"]]
+    ramp = [mix(stops[0], stops[1], i / 4) for i in range(4)]
+    ramp += [mix(stops[1], stops[2], i / 3) for i in range(4)]
+    folder = os.path.join(CONFIG, "cava/themes")
+    if not os.path.isdir(os.path.dirname(folder)):
+        return
+    os.makedirs(folder, exist_ok=True)
+    body = "[color]\ngradient = 1\n"
+    body += "".join(f"gradient_color_{i + 1} = '{c}'\n" for i, c in enumerate(ramp))
+    if write(os.path.join(folder, "quickshell"), "#", body):
+        subprocess.run(["pkill", "-USR2", "-x", "cava"], capture_output=True)
+
+
+def gtk(pal, roles):
+    """Named colours for GTK 3 (adw-gtk3) and libadwaita, plus the light/dark
+    setting. Colours apply when an app starts; light/dark applies live."""
+    dark = pal["mode"] == "dark"
+    bg, fg = roles["surface"], roles["onSurface"]
+    raised, view = roles["surfaceContainer"], roles["surfaceContainerLow"] if dark else roles["surfaceContainerLowest"]
+    names = {
+        "accent_color": roles["primary"], "accent_bg_color": roles["primary"], "accent_fg_color": roles["onPrimary"],
+        "destructive_color": roles["error"], "destructive_bg_color": roles["error"], "destructive_fg_color": roles["onError"],
+        "error_color": roles["error"], "error_bg_color": roles["error"], "error_fg_color": roles["onError"],
+        "success_color": roles["success"],
+        "window_bg_color": bg, "window_fg_color": fg, "view_bg_color": view, "view_fg_color": fg,
+        "headerbar_bg_color": raised, "headerbar_fg_color": fg, "headerbar_backdrop_color": bg,
+        "sidebar_bg_color": raised, "sidebar_fg_color": fg, "sidebar_backdrop_color": bg,
+        "sidebar_border_color": roles["outlineVariant"],
+        "card_bg_color": raised, "card_fg_color": fg, "popover_bg_color": raised, "popover_fg_color": fg,
+        "dialog_bg_color": raised, "dialog_fg_color": fg,
+        "theme_selected_bg_color": roles["primary"], "theme_selected_fg_color": roles["onPrimary"],
+    }
+    body = "".join(f"@define-color {k} {v};\n" for k, v in names.items())
+    for version in ("gtk-3.0", "gtk-4.0"):
+        folder = os.path.join(CONFIG, version)
+        # The closing half of the marker comment; write() opens it.
+        write(os.path.join(folder, "theme.css"), "/*", "*/\n" + body)
+        edit(os.path.join(folder, "settings.ini"), r"^gtk-application-prefer-dark-theme=.*$",
+             f"gtk-application-prefer-dark-theme={int(dark)}")
+
+    def setting(key, value=None):
+        cmd = ["gsettings", "get" if value is None else "set", "org.gnome.desktop.interface", key]
+        r = subprocess.run(cmd + ([value] if value else []), capture_output=True, text=True, timeout=5)
+        return r.stdout.strip().strip("'")
+
+    if not shutil.which("gsettings"):
+        return
+    setting("color-scheme", "prefer-dark" if dark else "prefer-light")
+    # Only swap between the halves of a theme that comes in two; a different
+    # GTK theme chosen in the Control Center stays.
+    pairs = {"adw-gtk3": "adw-gtk3-dark", "Adwaita": "Adwaita-dark"}
+    now = setting("gtk-theme")
+    for light, night in pairs.items():
+        if now in (light, night) and now != (night if dark else light):
+            setting("gtk-theme", night if dark else light)
+
+
+def rofi(pal, roles):
+    v = {
+        "bg": roles["surfaceContainer"] + ("b8" if pal["mode"] == "dark" else "d8"),
+        "bg-hover": roles["surfaceContainerHigh"], "bg-selected": roles["primary"] + "33",
+        "fg": roles["onSurface"], "fg-muted": roles["onSurfaceVariant"], "fg-dark": roles["onSurface"],
+        "accent": roles["primary"], "accent-soft": roles["primary"] + "33", "urgent": roles["error"],
+        "border-color": roles["outlineVariant"],
+    }
+    body = "* {\n" + "".join(f"    {k}: {c};\n" for k, c in v.items()) + "}\n"
+    write(os.path.join(CONFIG, "rofi/theme.rasi"), "//", body)
+
+
+def dunst(roles):
+    folder = os.path.join(CONFIG, "dunst/dunstrc.d")
+    if not os.path.isdir(os.path.dirname(folder)):
+        return
+    os.makedirs(folder, exist_ok=True)
+    body = ""
+    for level, back, ink in (("low", "surfaceContainer", "onSurface"), ("normal", "surfaceContainer", "onSurface"),
+                             ("critical", "errorContainer", "onErrorContainer")):
+        body += (f'[urgency_{level}]\n    background = "{roles[back]}e6"\n'
+                 f'    foreground = "{roles[ink]}"\n    highlight = "{roles["primary"]}"\n')
+    write(os.path.join(folder, "50-theme.conf"), "#", body)
+
+
+def kde(pal, roles):
+    """Dolphin and other KDE apps take their colours from kdeglobals. Only its
+    colour groups are replaced; everything else in the file stays."""
+    path = os.path.join(CONFIG, "kdeglobals")
+    if not os.path.isfile(path):
+        return
+    c = lambda name: ",".join(map(str, rgb(roles[name])))
+    ink = {
+        "DecorationFocus": c("primary"), "DecorationHover": c("primary"),
+        "ForegroundActive": c("primary"), "ForegroundInactive": c("onSurfaceVariant"),
+        "ForegroundLink": c("info"), "ForegroundNegative": c("error"), "ForegroundNeutral": c("tertiary"),
+        "ForegroundNormal": c("onSurface"), "ForegroundPositive": c("success"), "ForegroundVisited": c("tertiary"),
+    }
+    view = "surfaceContainerLow" if pal["mode"] == "dark" else "surfaceContainerLowest"
+    ground = {
+        "Button": ("surfaceContainerHigh", "surfaceContainerHighest"), "Complementary": ("surface", "surfaceContainer"),
+        "Header": ("surfaceContainer", "surface"), "Header][Inactive": ("surface", "surfaceContainer"),
+        "Tooltip": ("surfaceContainerHigh", "surfaceContainer"), "View": (view, "surfaceContainer"),
+        "Window": ("surface", "surfaceContainer"),
+    }
+    groups = {f"Colors:{g}": {"BackgroundNormal": c(n), "BackgroundAlternate": c(alt), **ink}
+              for g, (n, alt) in ground.items()}
+    groups["Colors:Selection"] = {**{k: c("onPrimary") for k in ink}, "BackgroundNormal": c("primary"),
+                                  "BackgroundAlternate": c("primary"), "DecorationFocus": c("primary"),
+                                  "DecorationHover": c("primary")}
+    groups["WM"] = {
+        "activeBackground": c("surfaceContainer"), "activeForeground": c("onSurface"), "activeBlend": c("onSurface"),
+        "inactiveBackground": c("surface"), "inactiveForeground": c("onSurfaceVariant"), "inactiveBlend": c("onSurfaceVariant"),
+    }
+    render = lambda gs: "\n".join(f"[{g}]\n" + "".join(f"{k}={v}\n" for k, v in sorted(kv.items())) for g, kv in sorted(gs.items()))
+
+    # As a named scheme too, so KDE's own colour pickers can show it.
+    schemes = os.path.join(os.path.expanduser("~/.local/share"), "color-schemes")
+    os.makedirs(schemes, exist_ok=True)
+    write(os.path.join(schemes, "LiquidGlass.colors"), "#", "[General]\nColorScheme=LiquidGlass\nName=LiquidGlass\n\n" + render(groups))
+
+    with open(path, encoding="utf-8") as fh:
+        parts = re.split(r"(?m)^(?=\[)", fh.read())
+    kept = [x.rstrip("\n") + "\n" for x in parts if x.strip() and not re.match(r"\[(Colors:|WM\])", x)]
+    text = "\n".join(kept)
+    if "ColorScheme=" in text:
+        text = re.sub(r"(?m)^ColorScheme=.*$", "ColorScheme=LiquidGlass", text)
+    elif "[General]" in text:
+        text = text.replace("[General]\n", "[General]\nColorScheme=LiquidGlass\n", 1)
+    else:
+        text = "[General]\nColorScheme=LiquidGlass\n\n" + text
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text + "\n" + render(groups))
+    os.replace(tmp, path)
+    if shutil.which("dbus-send"):
+        subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
+                        "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"], capture_output=True, timeout=5)
+
+
+def qt(pal, roles):
+    """The Qt palette, through qt6ct (QT_QPA_PLATFORMTHEME in hyprland.lua).
+    It watches its config, so running Qt apps follow."""
+    folder = os.path.join(CONFIG, "qt6ct")
+    conf = os.path.join(folder, "qt6ct.conf")
+    os.makedirs(os.path.join(folder, "colors"), exist_ok=True)
+    if not os.path.isfile(conf):
+        with open(conf, "w", encoding="utf-8") as fh:
+            fh.write("[Appearance]\ncustom_palette=true\nstyle=Fusion\n"
+                     "icon_theme=breeze\nstandard_dialogs=gtk3\n")
+    dark = pal["mode"] == "dark"
+    ink, bg, raised = roles["onSurface"], roles["surface"], roles["surfaceContainerHigh"]
+    base = roles["surfaceContainerLow"] if dark else roles["surfaceContainerLowest"]
+    # QPalette's role order, as qt6ct lists it.
+    active = [ink, raised, mix(raised, "#ffffff", 0.2), mix(raised, "#ffffff", 0.1), mix(raised, "#000000", 0.4),
+              mix(raised, "#000000", 0.2), ink, "#ffffff", ink, base, bg, "#000000", roles["primary"], roles["onPrimary"],
+              roles["info"], roles["tertiary"], roles["surfaceContainer"], bg, roles["surfaceContainerHigh"], ink,
+              roles["onSurfaceVariant"], roles["primary"]]
+    off = mix(bg, ink, 0.45)
+    disabled = [off if i in (0, 6, 8, 13, 20) else c for i, c in enumerate(active)]
+    disabled[12] = disabled[21] = roles["surfaceContainerHighest"]
+    row = lambda cs: ", ".join("#ff" + c.lstrip("#") for c in cs)
+    path = os.path.join(folder, "colors/liquid-glass.conf")
+    write(path, "#", f"[ColorScheme]\nactive_colors={row(active)}\ndisabled_colors={row(disabled)}\ninactive_colors={row(active)}\n")
+    with open(conf, encoding="utf-8") as fh:
+        text = fh.read()
+    if not re.search(r"(?m)^color_scheme_path=", text):
+        text = text.replace("[Appearance]\n", f"[Appearance]\ncolor_scheme_path={path}\n", 1) if "[Appearance]" in text else f"[Appearance]\ncolor_scheme_path={path}\n" + text
+        with open(conf, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    if not re.search(r"(?m)^custom_palette=", text):
+        text = text.replace("[Appearance]\n", "[Appearance]\ncustom_palette=true\n", 1) if "[Appearance]" in text else "[Appearance]\ncustom_palette=true\n" + text
+        with open(conf, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    edit(conf, r"^color_scheme_path=.*$", f"color_scheme_path={path}")
+    edit(conf, r"^custom_palette=.*$", "custom_palette=true")
+    # Its watcher looks at this file, not at the colours beside it.
+    os.utime(conf)
+
+
+def syntax(pal, roles):
+    """Code colours shared by the editors, taken from the terminal palette."""
+    t = pal["terminal"]
+    bg, fg, c = t["background"], t["foreground"], t["colors"]
+    return {
+        "bg": bg, "fg": fg, "comment": mix(bg, fg, 0.5 if pal["mode"] == "dark" else 0.58),
+        "red": c[1], "green": c[2], "yellow": c[3], "blue": c[4], "magenta": c[5], "cyan": c[6],
+        "orange": mix(c[1], c[3], 0.5),
+    }
+
+
+def nvim(pal, roles):
+    """A base16 palette. custom/plugins/theme.lua watches the file, so open
+    editors follow."""
+    if not pal.get("terminal"):
+        return
+    s = syntax(pal, roles)
+    step = lambda t: mix(s["bg"], s["fg"], t)
+    ramp = [s["bg"], step(0.07), step(0.16), s["comment"], step(0.75), s["fg"], s["fg"], s["fg"],
+            s["red"], s["orange"], s["yellow"], s["green"], s["cyan"], s["blue"], s["magenta"], mix(s["red"], s["fg"], 0.4)]
+    folder = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "liquid-glass")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "nvim.json")
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump({"preset": pal["preset"], "mode": pal["mode"],
+                   "palette": {f"base{i:02X}": col for i, col in enumerate(ramp)}}, fh)
+    os.replace(path + ".tmp", path)
+
+
+def zed(pal, roles):
+    """One theme, rewritten in place. Zed watches the folder and reloads it."""
+    folder = os.path.join(CONFIG, "zed/themes")
+    if not os.path.isdir(folder) or not pal.get("terminal"):
+        return
+    s, t = syntax(pal, roles), pal["terminal"]
+    acc, ink, dim, hair = roles["primary"], roles["onSurface"], roles["onSurfaceVariant"], roles["outlineVariant"]
+    panel, bar, up = roles["surfaceContainerLow"], roles["surfaceContainer"], roles["surfaceContainerHigh"]
+    style = {
+        "background": bar, "surface.background": panel, "elevated_surface.background": bar,
+        "border": hair, "border.variant": hair, "border.focused": acc, "border.selected": acc,
+        "border.transparent": "#00000000", "border.disabled": hair,
+        "element.background": up, "element.hover": acc + "22", "element.active": acc + "44", "element.selected": acc + "33",
+        "ghost_element.hover": acc + "1c", "ghost_element.active": acc + "33", "ghost_element.selected": acc + "2a",
+        "drop_target.background": acc + "33",
+        "text": ink, "text.muted": dim, "text.placeholder": roles["outline"], "text.disabled": roles["outline"], "text.accent": acc,
+        "icon": ink, "icon.muted": dim, "icon.disabled": roles["outline"], "icon.accent": acc,
+        "status_bar.background": bar, "title_bar.background": bar, "title_bar.inactive_background": panel,
+        "toolbar.background": s["bg"], "tab_bar.background": panel, "tab.inactive_background": panel, "tab.active_background": s["bg"],
+        "panel.background": panel, "panel.focused_border": acc, "search.match_background": acc + "55",
+        "scrollbar.thumb.background": ink + "22", "scrollbar.thumb.hover_background": ink + "44", "scrollbar.track.background": "#00000000",
+        "editor.background": s["bg"], "editor.foreground": s["fg"], "editor.gutter.background": s["bg"],
+        "editor.active_line.background": s["fg"] + "0f", "editor.line_number": mix(s["bg"], s["fg"], 0.35),
+        "editor.active_line_number": acc, "editor.wrap_guide": s["fg"] + "14", "editor.active_wrap_guide": s["fg"] + "28",
+        "editor.document_highlight.read_background": acc + "22", "editor.document_highlight.write_background": acc + "33",
+        "terminal.background": t["background"], "terminal.foreground": t["foreground"], "link_text.hover": acc,
+        "created": s["green"], "modified": s["yellow"], "deleted": s["red"], "conflict": s["orange"], "renamed": s["blue"],
+        "error": roles["error"], "warning": s["yellow"], "info": roles["info"], "hint": s["comment"], "success": roles["success"],
+        "ignored": roles["outline"], "hidden": roles["outline"], "predictive": s["comment"],
+        "players": [{"cursor": acc, "background": acc, "selection": acc + "40"}],
+        "syntax": {k: {"color": v} for k, v in {
+            "attribute": s["yellow"], "boolean": s["orange"], "comment": s["comment"], "comment.doc": s["comment"],
+            "constant": s["orange"], "constructor": s["blue"], "function": s["blue"], "keyword": s["magenta"],
+            "label": s["blue"], "link_uri": s["cyan"], "number": s["orange"], "operator": s["cyan"], "property": s["cyan"],
+            "punctuation": mix(s["bg"], s["fg"], 0.75), "string": s["green"], "string.escape": s["cyan"],
+            "string.regex": s["cyan"], "tag": s["red"], "title": s["blue"], "type": s["yellow"], "variable": s["fg"],
+            "variable.special": s["red"], "variant": s["yellow"], "embedded": s["fg"], "emphasis": acc,
+        }.items()},
+    }
+    for i, n in enumerate(["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]):
+        style[f"terminal.ansi.{n}"], style[f"terminal.ansi.bright_{n}"] = t["colors"][i], t["colors"][i + 8]
+    doc = {"$schema": "https://zed.dev/schema/themes/v0.2.0.json", "name": "Liquid Glass", "author": MARK,
+           "themes": [{"name": "Liquid Glass", "appearance": pal["mode"], "style": style}]}
+    path = os.path.join(folder, "liquid-glass.json")
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, indent=2)
+    os.replace(path + ".tmp", path)
 
 
 def fonts(pal):
@@ -217,12 +516,21 @@ def main():
         return 2
     pal = json.loads(sys.argv[1])
     roles = flat_roles(pal)
-    fonts(pal)
-    hypr(pal, roles)
-    hyprlock(roles)
-    # Terminal and prompt stay on the existing rice (Alacritty, JetBrains Mono, p10k).
-    btop(pal, roles)
-    return 0
+    # Terminals first: they are what's on screen. One program's trouble must
+    # not leave the rest on the old theme.
+    failed = 0
+    for target in (
+        lambda: fonts(pal), lambda: hypr(pal, roles), lambda: alacritty(pal), lambda: kitty(pal),
+        lambda: gtk(pal, roles), lambda: hyprlock(roles), lambda: btop(pal, roles), lambda: cava(pal, roles),
+        lambda: rofi(pal, roles), lambda: dunst(roles), lambda: nvim(pal, roles), lambda: zed(pal, roles),
+        lambda: kde(pal, roles), lambda: qt(pal, roles),
+    ):
+        try:
+            target()
+        except (OSError, KeyError, ValueError, subprocess.SubprocessError) as exc:
+            failed = 1
+            print(f"theme target failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+    return failed
 
 
 if __name__ == "__main__":

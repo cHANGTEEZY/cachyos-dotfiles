@@ -172,7 +172,7 @@ Item {
             // From the capsule's light glass to the denser panel glass.
             color: Material3.darkMode
                 ? Material3.withAlpha(Material3.surfaceContainer, 0.5 + 0.3 * Math.min(1, spot.p))
-                : Qt.rgba(1, 1, 1, 0.6 + 0.26 * Math.min(1, spot.p))
+                : Material3.withAlpha(Material3.surface, 0.66 + 0.22 * Math.min(1, spot.p))
 
             // Clicks on the panel's own blank areas (the footer, the gaps
             // between rows) stop here instead of reaching the scrim behind

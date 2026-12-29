@@ -1,6 +1,8 @@
 {
   "name": "Gruvbox Material",
-  "description": "Warm amber on near-black. Hard edges, mono type and a neon glow.",
+  "description": "Warm amber on soft charcoal. Hard-edged glass and earthy ink; light mode is parchment.",
+  "wallpaper": "gruvbox-material.jpg",
+  "wallpaperLight": "gruvbox-material-light.jpg",
   "font": "JetBrainsMono Nerd Font",
   "shape": [
     1,
@@ -9,6 +11,7 @@
     4,
     8
   ],
+  "glassRadius": 0.35,
   "glow": {
     "enabled": true,
     "spread": 7,
@@ -60,24 +63,24 @@
     "errorContainer": "#5f2320",
     "success": "#a9b665",
     "info": "#7daea3",
-    "background": "#040405",
-    "surface": "#040405",
-    "surfaceVariant": "#202224",
-    "outline": "#6d6f72",
-    "outlineVariant": "#222426",
-    "surfaceContainerLowest": "#000000",
-    "surfaceContainerLow": "#08090a",
-    "surfaceContainer": "#0d0e10",
-    "surfaceContainerHigh": "#141517",
-    "surfaceContainerHighest": "#1d1f21",
+    "background": "#1d2021",
+    "surface": "#1d2021",
+    "surfaceVariant": "#45403d",
+    "outline": "#7c6f64",
+    "outlineVariant": "#3c3836",
+    "surfaceContainerLowest": "#141617",
+    "surfaceContainerLow": "#232626",
+    "surfaceContainer": "#2a2827",
+    "surfaceContainerHigh": "#32302f",
+    "surfaceContainerHighest": "#45403d",
     "on": {
-      "primary": "#040405",
+      "primary": "#1d2021",
       "primaryContainer": "#f5cba0",
-      "secondary": "#040405",
+      "secondary": "#1d2021",
       "secondaryContainer": "#d3e0c4",
-      "tertiary": "#040405",
+      "tertiary": "#1d2021",
       "tertiaryContainer": "#f2dcb0",
-      "error": "#040405",
+      "error": "#1d2021",
       "errorContainer": "#f7d2ce",
       "background": "#d4be98",
       "surface": "#d4be98",
@@ -85,11 +88,11 @@
     }
   },
   "light": {
-    "primary": "#c35e0a",
+    "primary": "#a94c05",
     "primaryContainer": "#f5cba0",
-    "secondary": "#4c7a5d",
+    "secondary": "#3f6b50",
     "secondaryContainer": "#d5e3c8",
-    "tertiary": "#b47109",
+    "tertiary": "#8f5f0a",
     "tertiaryContainer": "#f5e0b4",
     "error": "#c14a4a",
     "errorContainer": "#f7d5d2",
@@ -100,7 +103,7 @@
     "surfaceVariant": "#ebdbb2",
     "outline": "#928374",
     "outlineVariant": "#d5c4a1",
-    "surfaceContainerLowest": "#ffffff",
+    "surfaceContainerLowest": "#fdf6d8",
     "surfaceContainerLow": "#f7edc3",
     "surfaceContainer": "#f2e5bc",
     "surfaceContainerHigh": "#ecdfb4",
@@ -135,7 +138,7 @@
         "#d3869b",
         "#89b482",
         "#d4be98",
-        "#45403d",
+        "#7c6f64",
         "#ea6962",
         "#a9b665",
         "#d8a657",
@@ -144,7 +147,36 @@
         "#89b482",
         "#d4be98"
       ]
+    },
+    "light": {
+      "background": "#fbf1c7",
+      "foreground": "#654735",
+      "cursor": "#a94c05",
+      "selectionBackground": "#e5d5a5",
+      "selectionForeground": "#654735",
+      "colors": [
+        "#ebdbb2",
+        "#c14a4a",
+        "#6c782e",
+        "#8f5f0a",
+        "#45707a",
+        "#8a5376",
+        "#3f6b50",
+        "#8a7b6c",
+        "#928374",
+        "#c14a4a",
+        "#6c782e",
+        "#8f5f0a",
+        "#45707a",
+        "#8a5376",
+        "#3f6b50",
+        "#4f3829"
+      ]
     }
   },
-  "fontMono": "JetBrainsMono Nerd Font"
+  "fontMono": "JetBrainsMono Nerd Font",
+  "effects": {
+    "chromeEdges": true
+  },
+  "icons": "lucide"
 }

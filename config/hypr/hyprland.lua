@@ -28,6 +28,11 @@ hl.monitor({
     scale     = "1",
 })
 
+---- ENVIRONMENT ----
+
+-- Qt apps (Dolphin) take their palette from qt6ct, which the shell's themes write.
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+
 ---- AUTOSTART ----
 
 hl.on("hyprland.start", function()

@@ -19,3 +19,5 @@
 @define-color theme_selected_fg_color @primary;
 
 @import "thunar.css";
+/* Colours of the active shell theme, over the defaults above. */
+@import "theme.css";

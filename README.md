@@ -97,9 +97,9 @@ cd ~/cachyos-dotfiles
 
 ### 4. Start the desktop
 
-Log out and select **Hyprland (UWSM)** at login. Liquid Glass starts with the session. Add your own images to `~/Pictures/Wallpapers` and press **Super + Shift + W** to choose one. Wallpapers are not bundled.
+Log out and select **Hyprland (UWSM)** at login. Liquid Glass starts with the session. Add your own images to `~/Pictures/Wallpapers` and press **Super + Shift + W** to choose one. Each theme brings its own light and dark wallpaper.
 
-Press **Super + I** and choose **Current** or **Editorial Mono** for the menu bar and dock shown above. Open a terminal with **Super + Return**, then Dolphin with **Super + E**. Press **Super + Shift + M** to try Stage Manager.
+Press **Super + Shift + T** and choose a theme. Every theme keeps the menu bar and dock shown above. Open a terminal with **Super + Return**, then Dolphin with **Super + E**. Press **Super + Shift + M** to try Stage Manager.
 
 ## Keybindings
 
@@ -110,6 +110,7 @@ Press **Super + I** and choose **Current** or **Editorial Mono** for the menu ba
 | **Super + Space** | Open Spotlight |
 | **Super + V** | Open clipboard history |
 | **Super + Shift + M** | Toggle Stage Manager |
+| **Super + Shift + T** | Open the theme switcher |
 | **Super + I** | Open Control Center |
 | **Super + Return** | Open Alacritty |
 | **Super + E** | Open Dolphin |
@@ -157,6 +158,7 @@ Press **Super + I** and choose **Current** or **Editorial Mono** for the menu ba
 | Super + Print | Copy the active monitor to the clipboard |
 | Super + P | Pick a color with hyprpicker |
 | Super + Shift + W | Choose a wallpaper |
+| Super + Shift + T | Open the theme switcher |
 | Super + A | Recall the last notification with dunst |
 | Super + Shift + L | Preview the screensaver |
 | Super + Alt + C | Open the power menu |
@@ -167,11 +169,15 @@ The media keys control playback, volume, microphone mute and brightness.
 
 ## Customize
 
-Use **Control Center → Appearance** to change the preset, accent color, typography, corner shape and motion. **Current** and **Editorial Mono** use the glass menu bar and dock. **Material You** and **Gruvbox Material** use the bar and notification shade.
+Press **Super + Shift + T** to open the theme switcher. Arrow keys and **Enter** pick a theme; **L**, **D** and **A** switch between light, dark and automatic (light from 7:00 to 19:00).
+
+A theme sets the glass, its corner shape, the wallpaper and window borders, and recolors Alacritty, kitty, btop, cava, rofi, dunst, GTK and Qt apps, Zed ("Liquid Glass" theme) and Neovim. Light and dark also reach browsers and other apps that follow the desktop setting. Terminals and editors change while open; GTK apps pick up new colors when they start. **Material You** takes its accent from the wallpaper.
+
+**Control Center → Appearance** changes the accent color, typography, corner shape and motion. Super + Shift + W still opens the wallpaper picker if you want a different image.
 
 | To change | Start here |
 | --- | --- |
-| Themes and color palettes | [Theme presets](config/quickshell/liquid-glass/themes/presets) |
+| Themes and color palettes | [Theme presets](config/quickshell/liquid-glass/themes/presets) and [default wallpapers](config/quickshell/liquid-glass/themes/wallpapers) |
 | Menu bar, launcher or dock | [Liquid Glass developer overview](config/quickshell/liquid-glass/README.md) |
 | Monitor layout, gestures or startup apps | [Hyprland configuration](config/hypr/hyprland.lua) |
 | Window behavior and layer effects | [Window rules](config/hypr/rules.lua) |
