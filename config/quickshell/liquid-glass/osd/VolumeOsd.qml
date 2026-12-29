@@ -168,7 +168,7 @@ PanelWindow {
                     Text {
                         id: percent
                         anchors.right: parent.right
-                        text: Math.round(AudioService.volume * 100) + "%"
+                        text: Math.round(osdSlider.shownValue * 100) + "%"
                         color: AudioService.muted ? Material3.on.surfaceVariant : Material3.on.surface
                         font.family: Material3.fontFamilyMono
                         font.pixelSize: Material3.titleSize
@@ -180,6 +180,7 @@ PanelWindow {
                 // Same meter and range as the shade's volume slider (the
                 // binds allow boosting to 200%), so the two read alike.
                 MSlider {
+                    id: osdSlider
                     width: parent.width
                     value: AudioService.volume
                     maxValue: 2.0

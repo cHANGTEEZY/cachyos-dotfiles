@@ -111,13 +111,25 @@ end
             self.assertEqual(spawn.call_args.kwargs['env']['STAGE_ICONS'], '0')
             rail.update(data)
             self.assertEqual(spawn.call_args.kwargs['env']['STAGE_ICONS'], '1')
-            with self.assertRaises(RuntimeError):
-                rail.update(data)
+            rail.update(data)
+            self.assertEqual(spawn.call_args.kwargs['env']['STAGE_ICONS'], '1')
+            self.assertEqual(spawn.call_count, 3)
 
     def test_cards_keep_the_front_window_stable_id(self):
         clients = [self.editor, window('0xb', 'Browser', '2', 1, stableId='18000016')]
         _, _, cards, _ = stage.plan(clients, '2', {}, True)
         self.assertEqual(cards, [dict(app='Browser', count=1, address='0xb', stableId='18000016')])
+
+    def test_alt_tab_lists_visible_and_parked_windows_on_this_workspace(self):
+        clients = [self.editor, self.browser, window('0xc', 'Other', '4'),
+                   window('0xd', 'Float', '2', 2, pinned=True),
+                   window('0xe', stage.SAVER, '2'),
+                   window('0xf', 'Term', stage.PARK, 4)]
+        homes = {'0xb': '2', '0xf': '3'}
+        windows = stage.stage_windows(clients, '2', homes)
+        self.assertEqual([w['address'] for w in windows], ['0xa', '0xb', '0xd'])
+        self.assertEqual(windows[1]['parked'], True)
+        self.assertEqual(stage.stage_windows(clients, '3', homes)[0]['address'], '0xf')
 
     def test_highlight_uses_post_move_snapshot(self):
         monitor = {'name': 'DP-1', 'activeWorkspace': {'name': '2'}}

@@ -18,6 +18,7 @@ Column {
     signal committed(real value)
 
     readonly property bool dragging: slider.dragging
+    readonly property real shownValue: slider.shownValue
 
     spacing: 6
 

@@ -414,7 +414,7 @@ Rectangle {
         Column {
             Title {
                 text: "Sound"
-                value: AudioService.muted ? "Muted" : Math.round(AudioService.volume * 100) + "%"
+                value: AudioService.muted ? "Muted" : Math.round(volumeSlider.value * 100) + "%"
             }
             Item {
                 width: parent.width

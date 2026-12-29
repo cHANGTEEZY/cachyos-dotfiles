@@ -72,7 +72,7 @@ Flickable {
                         width: parent.width
                         label: ""
                         maxValue: 1.5
-                        valueText: Math.round(sinkSlider.value * 100) + "%"
+                        valueText: Math.round(sinkSlider.shownValue * 100) + "%"
                         fillColor: sinkRow.isDefault
                             ? Material3.primary : Material3.on.surfaceVariant
                         onMoved: (v) => AudioService.setVolume(sinkRow.modelData, v)
@@ -119,7 +119,7 @@ Flickable {
                 width: parent.width
                 label: AudioService.label(AudioService.defaultSource)
                 maxValue: 1.5
-                valueText: Math.round(micSlider.value * 100) + "%"
+                valueText: Math.round(micSlider.shownValue * 100) + "%"
                 fillColor: Material3.tertiary
                 onMoved: (v) => AudioService.setVolume(AudioService.defaultSource, v)
 

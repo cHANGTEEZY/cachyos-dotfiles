@@ -19,6 +19,10 @@ ShellRoot {
     // IPC — see the SUPER+SPACE and SUPER+V binds in hypr/keybinds.lua.
     Launcher { id: launcher }
 
+    // Stage Manager Alt+Tab HUD. Hyprland keeps Alt/Tab in a submap while
+    // the modifier is held, then commits the highlighted window on release.
+    AltTab {}
+
 
     // One Bar + Shade pair per physical screen — PanelWindows default to a
     // single screen if `screen` isn't bound, which is why the bar previously

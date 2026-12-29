@@ -21,8 +21,91 @@ hl.bind(mainMod .. " + left",  hl.dsp.exec_raw("movefocus l"), { repeating = tru
 hl.bind(mainMod .. " + right", hl.dsp.exec_raw("movefocus r"), { repeating = true })
 hl.bind(mainMod .. " + up",    hl.dsp.exec_raw("movefocus u"), { repeating = true })
 hl.bind(mainMod .. " + down",  hl.dsp.exec_raw("movefocus d"), { repeating = true })
-hl.bind("ALT + Tab",           hl.dsp.window.cycle_next())
-hl.bind(mainMod .. " + Tab",   hl.dsp.window.cycle_next())
+-- Stage Manager parks other apps off the workspace, so cycle_next cannot
+-- reach them. The flag file is written by the Stage Manager service.
+local function stageManagerOn()
+    local dir = os.getenv("XDG_RUNTIME_DIR")
+    if not dir or dir == "" then return false end
+    local fh = io.open(dir .. "/liquid-glass-stage", "r")
+    if not fh then return false end
+    local value = fh:read("*l")
+    fh:close()
+    return value == "1"
+end
+
+local switcherMod = nil
+
+local function modifierHeld(mod)
+    if mod == "super" then
+        return hl.is_key_down("Super_L") or hl.is_key_down("Super_R")
+    end
+    return hl.is_key_down("Alt_L") or hl.is_key_down("Alt_R")
+end
+
+local function finishSwitcher(commit)
+    local action = commit and "alttabcommit" or "alttabcancel"
+    hl.exec_cmd("qs -c liquid-glass ipc call stagemanager " .. action)
+    hl.dispatch(hl.dsp.submap("reset"))
+    switcherMod = nil
+end
+
+local function pollSwitcher()
+    if hl.get_current_submap() ~= "stagealttab" then
+        return
+    end
+    if switcherMod and modifierHeld(switcherMod) then
+        hl.timer(pollSwitcher, { timeout = 30, type = "oneshot" })
+    else
+        finishSwitcher(true)
+    end
+end
+
+local function cycleWindows(reverse, mod)
+    return function()
+        if stageManagerOn() then
+            local action = reverse and "alttabprev" or "alttab"
+            hl.exec_cmd("qs -c liquid-glass ipc call stagemanager " .. action)
+            switcherMod = mod
+            hl.dispatch(hl.dsp.submap("stagealttab"))
+            hl.timer(pollSwitcher, { timeout = 40, type = "oneshot" })
+        elseif reverse then
+            hl.dispatch(hl.dsp.window.cycle_next({ next = false }))
+        else
+            hl.dispatch(hl.dsp.window.cycle_next())
+        end
+    end
+end
+
+-- While Alt or Super stays down, Tab only moves the highlight. Releasing
+-- Tab does not close the HUD; releasing the modifier commits the choice.
+hl.define_submap("stagealttab", function()
+    hl.bind("Tab", function()
+        hl.exec_cmd("qs -c liquid-glass ipc call stagemanager alttab")
+    end, { repeating = true })
+    hl.bind("ALT + Tab", function()
+        hl.exec_cmd("qs -c liquid-glass ipc call stagemanager alttab")
+    end, { repeating = true })
+    hl.bind("SUPER + Tab", function()
+        hl.exec_cmd("qs -c liquid-glass ipc call stagemanager alttab")
+    end, { repeating = true })
+    hl.bind("SHIFT + Tab", function()
+        hl.exec_cmd("qs -c liquid-glass ipc call stagemanager alttabprev")
+    end, { repeating = true })
+    hl.bind("ALT + SHIFT + Tab", function()
+        hl.exec_cmd("qs -c liquid-glass ipc call stagemanager alttabprev")
+    end, { repeating = true })
+    hl.bind("SUPER + SHIFT + Tab", function()
+        hl.exec_cmd("qs -c liquid-glass ipc call stagemanager alttabprev")
+    end, { repeating = true })
+    hl.bind("Escape", function()
+        finishSwitcher(false)
+    end)
+end)
+
+hl.bind("ALT + Tab", cycleWindows(false, "alt"))
+hl.bind("ALT + SHIFT + Tab", cycleWindows(true, "alt"))
+hl.bind(mainMod .. " + Tab", cycleWindows(false, "super"))
+hl.bind(mainMod .. " + SHIFT + Tab", cycleWindows(true, "super"))
 
 -- Move active window around workspaces & monitors
 hl.bind(mainMod .. " + SHIFT + up",                   hl.dsp.window.move({ direction = "u" }))
