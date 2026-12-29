@@ -1,7 +1,8 @@
 import QtQuick
 import "../components"
+import "../themes"
 
-// The macOS control-center slider: a pill track whose light fill ends in a
+// The macOS control-center slider: a pill track whose accent fill ends in a
 // round knob, with the icon sitting inside the fill at the left.
 //
 // `value` is driven from outside through a Binding that pauses while
@@ -27,14 +28,14 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: Qt.rgba(1, 1, 1, 0.14)
+        color: Material3.glassFill(0.14)
     }
 
     Rectangle {
         width: root._frac * root._travel + root.height
         height: parent.height
         radius: height / 2
-        color: "#ececf0"
+        color: Material3.primary
     }
 
     Rectangle {
@@ -54,7 +55,7 @@ Item {
         name: root.iconName
         size: 14
         fill: true
-        color: "#48484a"
+        color: Material3.on.primary
     }
 
     MouseArea {

@@ -613,10 +613,10 @@ PanelWindow {
         // Glass: Hyprland blurs what's behind (layer rule "quickshell-dock").
         // The open panel is a little denser so its tiles read over busy
         // windows; the capsule stays lighter.
-        // Light mode is white frosted glass rather than a grey tint.
+        // Light mode is frosted glass in the theme's paper colour.
         color: Material3.darkMode
             ? Material3.withAlpha(Material3.surfaceContainer, dock.mode === "open" ? 0.62 : 0.72)
-            : Qt.rgba(0.11, 0.11, 0.13, dock.mode === "open" ? 0.78 : 0.82)
+            : Material3.withAlpha(Material3.surface, dock.mode === "open" ? 0.8 : 0.66)
         Behavior on color { ColorAnimation { duration: Material3.durationMedium } }
 
         Behavior on radius { NumberAnimation { duration: Material3.durationMedium; easing.type: Easing.OutCubic } }
@@ -948,7 +948,7 @@ PanelWindow {
             id: nameText
             anchors.centerIn: parent
             text: dock.labelText
-            color: "#f5f5f7"
+            color: Material3.glassInk
             font.family: Material3.fontFamily
             font.pixelSize: 12
             font.weight: Font.Medium

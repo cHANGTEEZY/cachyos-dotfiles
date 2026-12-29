@@ -59,6 +59,7 @@ PROGRAM_HINTS = [
     ("ipc call clipboard", "Clipboard history"),
     ("ipc call stagemanager alttab", "Cycle windows"),
     ("ipc call stagemanager", "Stage Manager"),
+    ("ipc call themes", "Theme switcher"),
     ("grim", "Screenshot to clipboard"),
     ("slurp", "Screenshot to clipboard"),
     ("hyprlock", "Lock screen"),

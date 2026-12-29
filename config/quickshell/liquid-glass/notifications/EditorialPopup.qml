@@ -98,7 +98,7 @@ PanelWindow {
     readonly property color dim: Material3.on.surfaceVariant
     readonly property color warm: Material3.darkMode ? "#e8a49c" : "#b4473b"
     readonly property color glassColor: Material3.darkMode
-        ? Material3.withAlpha(Material3.surfaceContainer, 0.72) : Qt.rgba(1, 1, 1, 0.82)
+        ? Material3.withAlpha(Material3.surfaceContainer, 0.72) : Material3.withAlpha(Material3.surface, 0.82)
 
     Column {
         id: content

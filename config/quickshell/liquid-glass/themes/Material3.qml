@@ -59,11 +59,38 @@ Singleton {
             accentKey    = p.defaultAccent || ""
             fontFamily   = p.font || fontFamily
             dynamicColor = !!p.dynamicColor
+            // The last wallpaper's sample; DynamicAccent takes a new one.
+            dynamicAccent = "transparent"
             // Each preset's shape scale is designed as-is; carrying another
             // theme's roundness multiplier over would distort it.
             shapeScale   = 1.0
             save()
+            root.applyWallpaper()
         }
+    }
+
+    // Each preset names a background in themes/wallpapers, and may name another
+    // for light mode ("wallpaperLight"). Applying a theme sets that image, the
+    // same way Omarchy binds a background to a theme.
+    signal wallpaperApplied()
+    function wallpaperOf(p, dark) {
+        const name = p ? ((!dark && p.wallpaperLight) || p.wallpaper || "") : ""
+        return name ? Quickshell.shellPath("themes/wallpapers/" + name) : ""
+    }
+    // `onlyThemed` leaves a wallpaper the user picked by hand alone: a change
+    // of mode swaps the image only while a theme's own one is showing.
+    function applyWallpaper(onlyThemed) {
+        const path = root.wallpaperOf(preset, darkMode)
+        if (!path) return
+        Quickshell.execDetached(["sh", "-c",
+            (onlyThemed ? "awww query | grep -q '/themes/wallpapers/' && " : "")
+            + "exec awww img \"$1\" --transition-type fade --transition-duration 0.8", "sh", path])
+        root.wallpaperApplied()
+    }
+    function applyTheme(id) {
+        if (!id) return
+        if (id === presetId) root.applyWallpaper()
+        else root.setPreset(id)
     }
 
     // ── Color roles (M3 dark/light schemes) ──────────────────────
@@ -153,11 +180,33 @@ Singleton {
         return surfaceTint > 0 ? Qt.tint(c, withAlpha(primary, surfaceTint)) : c
     }
 
-    readonly property color primary:               darkMode ? accentColor : _scheme.primary
+    // Accents are picked against dark greys. On a light surface the preset's own
+    // light primary stands in for its default accent, and any other accent is
+    // deepened until it reads as text.
+    function _luminance(col) {
+        const c = Qt.color(col)
+        const f = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+        return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+    }
+    function _deepened(col) {
+        const c = Qt.color(col), ground = _luminance(_scheme.surface) + 0.05
+        let out = c
+        for (let v = 0.8; v > 0.2; v -= 0.04) {
+            out = Qt.hsva(Math.max(0, c.hsvHue), Math.min(1, c.hsvSaturation * 1.5), v, 1)
+            if (ground / (_luminance(out) + 0.05) >= 4.5) break
+        }
+        return out
+    }
+    readonly property bool _ownAccent: !(dynamicColor && dynamicAccent.a > 0)
+        && (!preset || accentKey === "" || accentKey === preset.defaultAccent)
+
+    readonly property color primary:               darkMode ? accentColor
+        : _ownAccent ? _scheme.primary : _deepened(accentColor)
     // Derived rather than listed per accent: a container is just the accent
     // sunk into the background.
     readonly property color primaryContainer:      darkMode
-        ? Qt.darker(accentColor, 2.6) : _scheme.primaryContainer
+        ? Qt.darker(accentColor, 2.6)
+        : _ownAccent ? _scheme.primaryContainer : Qt.tint(_scheme.surface, withAlpha(primary, 0.24))
     readonly property color secondary:             _scheme.secondary
     readonly property color secondaryContainer:    _scheme.secondaryContainer
     readonly property color tertiary:              _scheme.tertiary
@@ -211,14 +260,25 @@ Singleton {
     readonly property var _effects: preset && preset.effects ? preset.effects : ({})
     readonly property bool chromeEdges: !!_effects.chromeEdges
 
-    // Fill for the glass cards that hang from the menu bar (see
-    // components/Glass). Thin enough that Hyprland's blur of what is behind
-    // shows through, and dark in light mode too, since their text is white:
-    // the same glass as the dock.
+    // ── Glass ────────────────────────────────────────────────────
+    // Fill for the dock and the glass cards that hang from the menu bar (see
+    // components/Glass), thin enough that Hyprland's blur of what is behind
+    // shows through. Dark mode is smoked glass in the theme's own hue, light
+    // mode frosted glass in its paper colour.
     readonly property color glassTint: darkMode
-        ? withAlpha(surfaceContainer, 0.66)
-        : Qt.rgba(0.11, 0.11, 0.13, 0.8)
-    readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.14)
+        ? withAlpha(surfaceContainer, 0.7) : withAlpha(surface, 0.82)
+    readonly property color glassBorder: darkMode ? Qt.rgba(1, 1, 1, 0.14) : withAlpha(on.surface, 0.16)
+    // What is drawn on that glass. `glassInk` is for text and icons;
+    // `glassFill(a)` is a wash of the same for hovers, wells and hairlines.
+    readonly property color glassInk: on.surface
+    readonly property color glassWash: darkMode ? "#ffffff" : on.surface
+    function glassFill(a) { return withAlpha(glassWash, a) }
+    // Secondary text.
+    readonly property color glassDim: withAlpha(on.surface, darkMode ? 0.62 : 0.72)
+    // Corner character of the glass cards: a preset's "glassRadius" scales the
+    // sizes the cards were drawn with (Gruvbox is hard-edged, Material You soft).
+    readonly property real _glassRadius: (preset && preset.glassRadius ? preset.glassRadius : 1) * shapeScale
+    function glassRadius(r) { return Math.max(1, Math.round(r * _glassRadius)) }
 
     // Mutable user-tunable shape/motion overrides — exposed (and edited)
     // from the Control Center's Appearance → "Shape & motion" controls.
@@ -246,7 +306,11 @@ Singleton {
     }
     // Icon set: Material Symbols by default; a preset can ask for Lucide
     // ("icons": "lucide"), a thin line set bundled in assets/fonts (ISC).
-    readonly property bool lucideIcons: !!(preset && preset.icons === "lucide") && lucideFont.status === FontLoader.Ready
+    // Lucide also stands in when Material Symbols isn't installed, which would
+    // otherwise leave every icon an empty box.
+    readonly property bool _symbolsInstalled: Qt.fontFamilies().indexOf("Material Symbols Rounded") >= 0
+    readonly property bool lucideIcons: (!_symbolsInstalled || !!(preset && preset.icons === "lucide"))
+        && lucideFont.status === FontLoader.Ready
     readonly property string iconFontFamily: lucideIcons ? lucideFont.name : "Material Symbols Rounded"
     FontLoader { id: lucideFont; source: Quickshell.shellPath("assets/fonts/lucide.ttf") }
 
@@ -377,7 +441,21 @@ Singleton {
     function setReduceMotion(v) { reduceMotion = v; save() }
     function setDynamicColor(v) { dynamicColor = v; save() }
     function setDynamicAccent(c) { dynamicAccent = c; save() }
-    function setThemeMode(mode) { themeMode = mode; save() }
+    function setThemeMode(mode) {
+        if (["light", "dark", "auto"].indexOf(mode) < 0) return
+        const was = darkMode
+        themeMode = mode
+        save()
+        if (darkMode !== was) root.applyWallpaper(true)
+    }
+    // Set by the main shell only. "Auto" flips by the clock with nothing saved,
+    // so one process has to pass that on to the wallpaper and the other apps.
+    property bool leader: false
+    onDarkModeChanged: {
+        if (!leader || themeMode !== "auto") return
+        exportTimer.restart()
+        root.applyWallpaper(true)
+    }
     // `darkMode` is derived from `themeMode`, so it can't be assigned to
     // directly. Toggling from "auto" pins the mode to whichever scheme is the
     // opposite of what's showing.
@@ -419,6 +497,9 @@ Singleton {
         id: exportTimer
         interval: 400
         onTriggered: {
+            // Starting a Process that is still running does nothing, which
+            // would leave the apps on the theme before this one.
+            if (exportProc.running) { exportProc.again = true; return }
             exportProc.command = ["python3", Quickshell.shellPath("scripts/apply-theme.py"),
                 JSON.stringify(root.exportPalette())]
             exportProc.running = true
@@ -426,6 +507,8 @@ Singleton {
     }
     Process {
         id: exportProc
+        property bool again: false
+        onExited: if (again) { again = false; exportTimer.restart() }
         stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") console.warn("apply-theme: " + text.trim()) }
     }
 

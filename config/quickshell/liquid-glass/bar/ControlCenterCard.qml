@@ -21,7 +21,7 @@ Rectangle {
     // the panel opens instead of polling.
     function refresh() { brightness.refresh() }
 
-    readonly property color accent: "#0a84ff"
+    readonly property color accent: Material3.primary
 
     // A machine on a cable has no Wi-Fi adapter, and its radio still reads as on.
     readonly property bool wifiOn: ConnectivityService.wifiAvailable && Networking.wifiEnabled
@@ -47,7 +47,7 @@ Rectangle {
 
     width: 360
     height: content.implicitHeight + 24
-    radius: 20
+    radius: Material3.glassRadius(20)
     color: Material3.glassTint
     border.width: 1
     border.color: Material3.glassBorder
@@ -58,23 +58,23 @@ Rectangle {
     MouseArea { anchors.fill: parent }
 
     component Tile: Rectangle {
-        radius: 14
-        color: Qt.rgba(1, 1, 1, 0.07)
+        radius: Material3.glassRadius(14)
+        color: Material3.glassFill(0.07)
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.06)
+        border.color: Material3.glassFill(0.06)
     }
 
     // Inline components cannot see this file's ids, so they carry their own
     // colors instead of reading them off the card.
     component Heading: Text {
-        color: "#f5f5f7"
+        color: Material3.glassInk
         font.family: Material3.fontFamily
         font.pixelSize: 13
         font.weight: Font.DemiBold
     }
 
     component Caption: Text {
-        color: Qt.rgba(1, 1, 1, 0.55)
+        color: Material3.glassDim
         font.family: Material3.fontFamily
         font.pixelSize: 11
         elide: Text.ElideRight
@@ -96,8 +96,8 @@ Rectangle {
 
         Rectangle {
             anchors.fill: parent
-            radius: 10
-            color: "#ffffff"
+            radius: Material3.glassRadius(10)
+            color: Material3.glassWash
             opacity: rowHover.hovered ? 0.06 : 0
         }
 
@@ -109,7 +109,7 @@ Rectangle {
             width: 30
             height: 30
             radius: 15
-            color: row.on ? "#0a84ff" : Qt.rgba(1, 1, 1, 0.14)
+            color: row.on ? Material3.primary : Material3.glassFill(0.14)
             Behavior on color { ColorAnimation { duration: Material3.durationShort } }
 
             Icon {
@@ -117,7 +117,7 @@ Rectangle {
                 name: row.iconName
                 size: 16
                 fill: true
-                color: "#ffffff"
+                color: row.on ? Material3.on.primary : Material3.glassInk
             }
         }
 
@@ -207,7 +207,7 @@ Rectangle {
                 Rectangle {
                     anchors.fill: parent
                     radius: parent.radius
-                    color: "#ffffff"
+                    color: Material3.glassWash
                     opacity: dndHover.hovered ? 0.05 : 0
                 }
 
@@ -218,7 +218,7 @@ Rectangle {
                     width: 34
                     height: 34
                     radius: 17
-                    color: DndStore.active ? card.accent : Qt.rgba(1, 1, 1, 0.14)
+                    color: DndStore.active ? card.accent : Material3.glassFill(0.14)
                     Behavior on color { ColorAnimation { duration: Material3.durationShort } }
 
                     Icon {
@@ -226,7 +226,7 @@ Rectangle {
                         name: "dark_mode"
                         size: 18
                         fill: true
-                        color: "#ffffff"
+                        color: DndStore.active ? Material3.on.primary : Material3.glassInk
                     }
                 }
 

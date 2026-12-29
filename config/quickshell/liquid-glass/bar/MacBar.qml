@@ -138,7 +138,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: 6
-            color: "#ffffff"
+            color: Wallpaper.barInk
             opacity: item.open ? 0.22 : (itemHover.hovered ? 0.12 : 0)
         }
         Row {
@@ -151,13 +151,13 @@ Item {
                 visible: item.iconName !== ""
                 name: item.iconName !== "" ? item.iconName : "circle"
                 size: 15
-                color: "#ffffff"
+                color: Wallpaper.barInk
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: item.glyph !== ""
                 text: item.glyph
-                color: "#ffffff"
+                color: Wallpaper.barInk
                 font.family: Material3.fontFamily
                 font.pixelSize: 15
             }
@@ -165,7 +165,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: item.label !== ""
                 text: item.label
-                color: "#ffffff"
+                color: Wallpaper.barInk
                 font.family: Material3.fontFamily
                 font.pixelSize: 13
                 font.weight: Font.Medium
@@ -189,14 +189,15 @@ Item {
         WlrLayershell.namespace: "quickshell-bar"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-        // Nothing is drawn behind the items. A soft shadow under them keeps
-        // white text readable on a bright wallpaper.
+        // Nothing is drawn behind the items. Their ink follows the wallpaper
+        // under the bar (Wallpaper.barInk), and a soft halo of the opposite
+        // shade keeps them readable where that wallpaper is uneven.
         Item {
             anchors.fill: parent
             layer.enabled: true
             layer.effect: MultiEffect {
                 shadowEnabled: true
-                shadowColor: "#000000"
+                shadowColor: Wallpaper.brightTop ? "#ffffff" : "#000000"
                 shadowOpacity: 0.6
                 shadowBlur: 0.35
                 shadowVerticalOffset: 1
@@ -224,7 +225,7 @@ Item {
                     Workspaces {
                         anchors.verticalCenter: parent.verticalCenter
                         screen: mac.screen
-                        tickColor: Qt.rgba(1, 1, 1, 0.5)
+                        tickColor: Material3.withAlpha(Wallpaper.barInk, 0.5)
                     }
 
                     // Stage Manager. The stacked cards match the strip that
@@ -237,7 +238,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 6
-                            color: "#ffffff"
+                            color: Wallpaper.barInk
                             opacity: StageManager.enabled ? 0.22 : (stageHover.hovered ? 0.12 : 0)
                         }
                         Rectangle {
@@ -248,7 +249,7 @@ Item {
                             radius: 2
                             color: "transparent"
                             border.width: 1.4
-                            border.color: "#ffffff"
+                            border.color: Wallpaper.barInk
                             opacity: 0.7
                         }
                         Rectangle {
@@ -259,7 +260,7 @@ Item {
                             radius: 2
                             color: "transparent"
                             border.width: 1.4
-                            border.color: "#ffffff"
+                            border.color: Wallpaper.barInk
                         }
                         HoverHandler { id: stageHover }
                         TapHandler { onTapped: StageManager.toggle() }
@@ -329,13 +330,13 @@ Item {
                     height: 22
                     radius: 6
                     anchors.verticalCenter: parent.verticalCenter
-                    color: mac.ccOpen ? Qt.rgba(1, 1, 1, 0.22) : (ccHover.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent")
+                    color: Material3.withAlpha(Wallpaper.barInk, mac.ccOpen ? 0.22 : ccHover.hovered ? 0.12 : 0)
 
                     Icon {
                         anchors.centerIn: parent
                         name: "tune"
                         size: 16
-                        color: "#ffffff"
+                        color: Wallpaper.barInk
                     }
                     HoverHandler { id: ccHover }
                     TapHandler { onTapped: mac.toggle("cc") }
@@ -461,7 +462,7 @@ Item {
             height: mac.appleView === "" ? appleCol.implicitHeight + 16
                 : mac.appleView === "about" ? aboutCol.implicitHeight + 32
                 : confirmCol.implicitHeight + 32
-            radius: 14
+            radius: Material3.glassRadius(14)
             color: Material3.glassTint
             border.width: 1
             border.color: Material3.glassBorder
@@ -505,9 +506,9 @@ Item {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: 6
+                            radius: Material3.glassRadius(6)
                             visible: !!modelData.label
-                            color: "#ffffff"
+                            color: Material3.glassWash
                             opacity: rowHover.hovered ? 0.1 : 0
                         }
                         Rectangle {
@@ -518,7 +519,7 @@ Item {
                             anchors.rightMargin: 8
                             height: 1
                             visible: !modelData.label
-                            color: Qt.rgba(1, 1, 1, 0.14)
+                            color: Material3.glassFill(0.14)
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -526,7 +527,7 @@ Item {
                             anchors.leftMargin: 12
                             visible: !!modelData.label
                             text: modelData.label || ""
-                            color: "#f5f5f7"
+                            color: Material3.glassInk
                             font.family: Material3.fontFamily
                             font.pixelSize: 13
                         }
@@ -550,7 +551,7 @@ Item {
 
                 Text {
                     text: "About This PC"
-                    color: "#ffffff"
+                    color: Material3.glassInk
                     font.family: Material3.fontFamily
                     font.pixelSize: 15
                     font.weight: Font.DemiBold
@@ -558,7 +559,7 @@ Item {
                 Text {
                     width: parent.width
                     text: mac.hostName
-                    color: "#f5f5f7"
+                    color: Material3.glassInk
                     font.family: Material3.fontFamily
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
@@ -566,7 +567,7 @@ Item {
                 Text {
                     width: parent.width
                     text: mac.osName
-                    color: Qt.rgba(1, 1, 1, 0.7)
+                    color: Material3.glassDim
                     font.family: Material3.fontFamily
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
@@ -574,14 +575,14 @@ Item {
                 Text {
                     width: parent.width
                     text: mac.kernelName !== "" ? "Kernel " + mac.kernelName : ""
-                    color: Qt.rgba(1, 1, 1, 0.55)
+                    color: Material3.glassDim
                     font.family: Material3.fontFamily
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
                 }
                 Text {
                     text: "Back"
-                    color: "#ffffff"
+                    color: Material3.glassInk
                     font.family: Material3.fontFamily
                     font.pixelSize: 13
                     TapHandler { onTapped: mac.appleView = "" }
@@ -602,7 +603,7 @@ Item {
                     text: mac.appleView === "logout" ? "Log out now?"
                         : mac.appleView === "restart" ? "Restart now?"
                         : "Shut down now?"
-                    color: "#ffffff"
+                    color: Material3.glassInk
                     font.family: Material3.fontFamily
                     font.pixelSize: 14
                     wrapMode: Text.Wrap
@@ -612,12 +613,12 @@ Item {
                     Rectangle {
                         width: 88
                         height: 28
-                        radius: 8
-                        color: Qt.rgba(1, 1, 1, 0.1)
+                        radius: Material3.glassRadius(8)
+                        color: Material3.glassFill(0.1)
                         Text {
                             anchors.centerIn: parent
                             text: "Cancel"
-                            color: "#f5f5f7"
+                            color: Material3.glassInk
                             font.family: Material3.fontFamily
                             font.pixelSize: 13
                         }
@@ -626,14 +627,14 @@ Item {
                     Rectangle {
                         width: 100
                         height: 28
-                        radius: 8
+                        radius: Material3.glassRadius(8)
                         color: mac.appleView === "shutdown" || mac.appleView === "restart"
-                            ? "#ff5f57" : Qt.rgba(1, 1, 1, 0.18)
+                            ? Material3.error : Material3.glassFill(0.18)
                         Text {
                             anchors.centerIn: parent
                             text: mac.appleView === "logout" ? "Log Out"
                                 : mac.appleView === "restart" ? "Restart" : "Shut Down"
-                            color: "#ffffff"
+                            color: mac.appleView === "logout" ? Material3.glassInk : Material3.on.error
                             font.family: Material3.fontFamily
                             font.pixelSize: 13
                             font.weight: Font.Medium

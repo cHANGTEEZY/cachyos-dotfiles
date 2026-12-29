@@ -28,8 +28,8 @@ PanelWindow {
     readonly property var matches: adding ? WorldClock.search(addField.text) : []
     readonly property bool comparing: WorldClock.compareAt !== ""
 
-    readonly property color ink: "#f5f5f7"
-    readonly property color dim: Qt.rgba(1, 1, 1, 0.55)
+    readonly property color ink: Material3.glassInk
+    readonly property color dim: Material3.glassDim
 
     function dayWord(day) {
         return day < 0 ? "Yesterday" : day > 0 ? "Tomorrow" : "Today"
@@ -104,11 +104,11 @@ PanelWindow {
         function focusInput() { input.forceActiveFocus() }
 
         height: 32
-        radius: 10
-        color: Qt.rgba(1, 1, 1, 0.08)
+        radius: Material3.glassRadius(10)
+        color: Material3.glassFill(0.08)
         border.width: 1
-        border.color: field.lit ? "#0a84ff"
-            : input.activeFocus ? Qt.rgba(1, 1, 1, 0.32) : Qt.rgba(1, 1, 1, 0.08)
+        border.color: field.lit ? Material3.primary
+            : input.activeFocus ? Material3.glassFill(0.32) : Material3.glassFill(0.08)
 
         Icon {
             id: fieldIcon
@@ -117,7 +117,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             name: field.iconName
             size: 15
-            color: Qt.rgba(1, 1, 1, 0.55)
+            color: Material3.glassDim
         }
 
         TextInput {
@@ -127,11 +127,11 @@ PanelWindow {
             anchors.right: parent.right
             anchors.rightMargin: field.rightInset
             anchors.verticalCenter: parent.verticalCenter
-            color: "#f5f5f7"
+            color: Material3.glassInk
             font.family: Material3.fontFamily
             font.pixelSize: 13
-            selectionColor: "#0a84ff"
-            selectedTextColor: "#ffffff"
+            selectionColor: Material3.primary
+            selectedTextColor: Material3.on.primary
             selectByMouse: true
             clip: true
             onAccepted: field.accepted()
@@ -140,7 +140,7 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: input.text.length === 0
                 text: field.placeholder
-                color: Qt.rgba(1, 1, 1, 0.4)
+                color: Material3.glassFill(0.4)
                 font: input.font
             }
         }
@@ -159,7 +159,7 @@ PanelWindow {
         anchors.rightMargin: 10
         width: 340
         height: body.implicitHeight + 28
-        radius: 20
+        radius: Material3.glassRadius(20)
         color: Material3.glassTint
         border.width: 1
         border.color: Material3.glassBorder
@@ -194,7 +194,7 @@ PanelWindow {
 
                 Text {
                     text: WorldClock.homeName + (panel.comparing ? " \u00b7 compare time" : "")
-                    color: panel.comparing ? "#6cb4ff" : panel.dim
+                    color: panel.comparing ? Material3.primary : panel.dim
                     font.family: Material3.fontFamily
                     font.pixelSize: 11
                     font.weight: Font.Medium
@@ -227,7 +227,7 @@ PanelWindow {
 
                 Text {
                     text: Qt.formatDate(clock.date, "dddd, MMMM d")
-                    color: Qt.rgba(1, 1, 1, 0.75)
+                    color: Material3.glassDim
                     font.family: Material3.fontFamily
                     font.pixelSize: 12
                 }
@@ -258,8 +258,8 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 44
                     height: 22
-                    radius: 7
-                    color: Qt.rgba(1, 1, 1, nowHover.hovered ? 0.24 : 0.14)
+                    radius: Material3.glassRadius(7)
+                    color: Material3.glassFill(nowHover.hovered ? 0.24 : 0.14)
 
                     Text {
                         anchors.centerIn: parent
@@ -310,7 +310,7 @@ PanelWindow {
                                 visible: cityRow.index > 0
                                 width: parent.width
                                 height: 1
-                                color: Qt.rgba(1, 1, 1, 0.08)
+                                color: Material3.glassFill(0.08)
                             }
 
                             Column {
@@ -383,7 +383,7 @@ PanelWindow {
                                 radius: 11
                                 visible: opacity > 0
                                 opacity: cityHover.hovered ? 1 : 0
-                                color: Qt.rgba(1, 1, 1, removeHover.hovered ? 0.26 : 0.14)
+                                color: Material3.glassFill(removeHover.hovered ? 0.26 : 0.14)
                                 Behavior on opacity { NumberAnimation { duration: Material3.durationShort } }
 
                                 Icon {
@@ -421,8 +421,8 @@ PanelWindow {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 10
-                    color: "#ffffff"
+                    radius: Material3.glassRadius(10)
+                    color: Material3.glassWash
                     opacity: addHover.hovered ? 0.1 : 0.05
                 }
                 Row {
@@ -475,7 +475,7 @@ PanelWindow {
                         Rectangle {
                             anchors.fill: parent
                             radius: 11
-                            color: "#ffffff"
+                            color: Material3.glassWash
                             opacity: cancelHover.hovered ? 0.2 : 0
                         }
                         Icon {
@@ -503,8 +503,8 @@ PanelWindow {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: 8
-                            color: "#ffffff"
+                            radius: Material3.glassRadius(8)
+                            color: Material3.glassInk
                             // The first match is the one Enter adds.
                             opacity: matchHover.hovered ? 0.14 : (matchRow.index === 0 ? 0.07 : 0)
                         }

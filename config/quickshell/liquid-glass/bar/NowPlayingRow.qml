@@ -27,8 +27,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 44
         height: 44
-        radius: 8
-        color: Qt.rgba(1, 1, 1, 0.1)
+        radius: Material3.glassRadius(8)
+        color: Material3.glassFill(0.1)
 
         Image {
             anchors.fill: parent
@@ -42,7 +42,7 @@ Item {
             visible: !row.player || !row.player.trackArtUrl
             name: "music_note"
             size: 20
-            color: Qt.rgba(1, 1, 1, 0.55)
+            color: Material3.glassDim
         }
     }
 
@@ -57,7 +57,7 @@ Item {
         Text {
             width: parent.width
             text: row.player && row.player.trackTitle ? row.player.trackTitle : "Nothing playing"
-            color: "#f5f5f7"
+            color: Material3.glassInk
             font.family: Material3.fontFamily
             font.pixelSize: 13
             font.weight: Font.Medium
@@ -67,7 +67,7 @@ Item {
         Text {
             width: parent.width
             text: row.player ? (row.player.trackArtist || row.player.identity || "") : ""
-            color: Qt.rgba(1, 1, 1, 0.55)
+            color: Material3.glassDim
             font.family: Material3.fontFamily
             font.pixelSize: 11
             elide: Text.ElideRight

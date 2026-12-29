@@ -242,6 +242,7 @@ hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("grim -o \"$(hyprctl activeworksp
 
 -- Theming and Wallpaper
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/hyprquickpaper.sh"))
+hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("qs -c liquid-glass ipc call themes toggle"))
 
 -- Clipboard history: the launcher's second mode. Search, re-copy and delete
 -- what cliphist recorded.

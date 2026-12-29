@@ -206,4 +206,5 @@ textbox-prompt-colon {
     text-color: inherit;
 }
 
-
+/* Colours of the active shell theme, over the defaults above. */
+?import "theme.rasi"

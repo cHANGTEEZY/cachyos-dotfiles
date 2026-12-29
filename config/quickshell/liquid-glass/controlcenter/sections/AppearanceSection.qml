@@ -165,51 +165,6 @@ Flickable {
         currentWallpaperProc.running = true
     }
 
-    // ── Dynamic color ────────────────────────────────────────────
-    // Pulls a palette out of the current wallpaper and hands the most
-    // chromatic entry to the theme as its accent. Runs only while the
-    // feature is on, since quantizing an image is not free.
-    ColorQuantizer {
-        id: quantizer
-        source: Material3.dynamicColor && root.currentWallpaper !== ""
-            ? Qt.resolvedUrl("file://" + root.wallpaperDir + root.currentWallpaper)
-            : ""
-        depth: 3            // 2^3 = 8 representative colors
-        rescaleSize: 64     // downsample first; full-res adds cost, not accuracy
-
-        onColorsChanged: {
-            if (!Material3.dynamicColor || colors.length === 0) return
-            // Prefer saturated, mid-brightness colors: the literal dominant
-            // color of a photo is usually a desaturated sky or shadow, which
-            // makes a terrible accent against a dark UI.
-            let best = colors[0]
-            let bestScore = -1
-            for (let i = 0; i < colors.length; i++) {
-                const c = colors[i]
-                const max = Math.max(c.r, c.g, c.b)
-                const min = Math.min(c.r, c.g, c.b)
-                const sat = max > 0 ? (max - min) / max : 0
-                const lightnessPenalty = Math.abs(0.6 - max)
-                const score = sat - lightnessPenalty
-                if (score > bestScore) { bestScore = score; best = c }
-            }
-
-            // Take the hue, not the literal pixel. A dark or hazy wallpaper
-            // yields something like #87504e — a muddy brick that disappears
-            // against these near-black grounds. The six hand-picked accents
-            // all sit around S 0.4-0.7 / V 0.85, so the sample is pushed into
-            // that same band, which is what keeps a wallpaper-derived accent
-            // as legible as a chosen one.
-            const hue = best.hsvHue
-            if (hue < 0) return   // achromatic sample: no hue to work with
-            Material3.setDynamicAccent(Qt.hsva(
-                hue,
-                Math.max(0.42, Math.min(0.70, best.hsvSaturation)),
-                0.85,
-                1))
-        }
-    }
-
     Column {
         id: col
         x: 24; y: 24
@@ -275,7 +230,7 @@ Flickable {
                                 anchors.fill: parent
                                 radius: Material3.shapeSM
                                 color: Material3.on.surface
-                                onTapped: Material3.setPreset(card.fileBaseName)
+                                onTapped: Material3.applyTheme(card.fileBaseName)
                             }
 
                             Column {

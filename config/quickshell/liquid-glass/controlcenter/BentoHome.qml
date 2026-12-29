@@ -158,7 +158,7 @@ Flickable {
                                 font.family: Material3.fontFamily
                                 font.pixelSize: Material3.labelSize + 1
                             }
-                            StateLayer { radius: 14; color: Material3.on.surface; onTapped: Material3.setPreset(pv.fileBaseName) }
+                            StateLayer { radius: 14; color: Material3.on.surface; onTapped: Material3.applyTheme(pv.fileBaseName) }
                         }
                     }
                 }
