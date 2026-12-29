@@ -291,10 +291,6 @@ Item {
                     onTapped: mac.toggleAt("focus", focusItem)
                 }
                 StatusItem {
-                    iconName: NightLight.enabled ? "brightness_low" : "brightness"
-                    onTapped: mac.toggle("cc")
-                }
-                StatusItem {
                     id: bluetoothItem
                     iconName: Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled ? "bluetooth" : "bluetooth_disabled"
                     open: mac.panel === "bluetooth"

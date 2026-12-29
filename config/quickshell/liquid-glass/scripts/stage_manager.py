@@ -16,6 +16,14 @@ ROOT = Path(__file__).resolve().parents[1]
 STORE = ROOT / 'stagemanager.json'
 PARK = 'special:stagemanager'
 SAVER = 'org.changteezy.screensaver'
+FLAG = Path(os.environ.get('XDG_RUNTIME_DIR') or '/tmp') / 'liquid-glass-stage'
+
+
+def write_flag(enabled):
+    try:
+        FLAG.write_text('1\n' if enabled else '0\n')
+    except OSError:
+        pass
 
 
 def hypr(*args):
@@ -236,8 +244,8 @@ class Renderer:
 
     def update(self, data):
         if self.child is not None and self.child.poll() is not None:
-            if self.fallback:
-                raise RuntimeError('Stage rail exited twice')
+            # Keep Stage Manager running if the preview strip exits. The next
+            # update restarts it in icon mode instead of parking every window.
             self.fallback = True
             self.child = None
         if not data['cards'] or self.fallback:
@@ -294,7 +302,31 @@ def occupancy(clients):
                    and normal(c['workspace']['name'])})
 
 
+def stage_windows(clients, workspace, homes):
+    """Windows Alt+Tab may reach on this Stage Manager workspace."""
+    windows = []
+    for c in clients:
+        addr = c.get('address', '')
+        if not re.fullmatch(r'0x[0-9a-fA-F]+', addr) or not c.get('mapped', True) or c.get('hidden'):
+            continue
+        if not key(c) or c.get('class') == SAVER:
+            continue
+        here = c['workspace']['name']
+        home = homes.get(addr, '') if here == PARK else here
+        if here == PARK and not normal(home):
+            home = workspace if normal(workspace) else '1'
+        if home != workspace or here not in (workspace, PARK):
+            continue
+        history = c.get('focusHistoryID', -1)
+        windows.append(dict(address=addr, app=c.get('class') or c.get('initialClass') or '',
+                            title=c.get('title') or '', history=history if history >= 0 else 99999,
+                            parked=here == PARK))
+    windows.sort(key=lambda w: w['history'])
+    return windows
+
+
 def sync(enabled, requested, reduced, renderer):
+    write_flag(enabled)
     clients, monitor = snapshot()
     workspace = monitor['activeWorkspace']['name']
     homes = json.loads(STORE.read_text()).get('homes', {}) if STORE.exists() else {}
@@ -302,7 +334,8 @@ def sync(enabled, requested, reduced, renderer):
     hidden = covered or bool(monitor.get('specialWorkspace', {}).get('name'))
     if enabled and hidden:
         renderer.update(dict(cards=[], monitor=monitor['name'], reduced=reduced))
-        return dict(enabled=True, occupied=occupancy(clients), apps=[])
+        return dict(enabled=True, occupied=occupancy(clients), apps=[], homes=homes,
+                    windows=stage_windows(clients, workspace, homes))
     current, commands, cards, dock = plan(clients, workspace, homes, enabled, requested)
     # Persist destinations before parking. Retain them until restoration succeeds.
     if enabled:
@@ -325,7 +358,9 @@ def sync(enabled, requested, reduced, renderer):
         if cards:
             renderer.prepare(cards, clients, current, workspace)
         renderer.update(dict(monitor=monitor['name'], cards=cards, reduced=reduced))
-    return dict(enabled=enabled, occupied=occupancy(clients), apps=dock)
+    published = current if enabled else {}
+    return dict(enabled=enabled, occupied=occupancy(clients), apps=dock, homes=published,
+                windows=stage_windows(clients, workspace, published) if enabled else [])
 
 
 def run(renderer):
@@ -348,12 +383,17 @@ def run(renderer):
                     enabled, reduced = msg['enabled'], msg['reduced']
                     if not enabled or msg.get('address'):
                         requested = msg.get('address', '')
-            result = sync(enabled, requested, reduced, renderer)
+            try:
+                result = sync(enabled, requested, reduced, renderer)
+            except (OSError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError, KeyError, StopIteration) as exc:
+                print(f'Stage Manager sync failed: {exc}', file=sys.stderr, flush=True)
+                result = None
             if result:
                 print(json.dumps(result), flush=True)
             next_check = time.monotonic() + 2
     finally:
         renderer.stop()
+        write_flag(False)
         if enabled:
             sync(False, '', False, renderer)
 

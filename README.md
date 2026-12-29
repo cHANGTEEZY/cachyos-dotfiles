@@ -31,7 +31,7 @@ See the wallpaper picker, CommandSpace, Stage Manager, menu bar and dock in acti
 
 Open two different apps on the same numbered workspace and press **Super + Shift + M**. The focused app stays in view. Other apps appear as tilted previews along the left edge, with windows from the same app stacked together.
 
-- **Switch with a click.** Select a preview or dock icon to bring an app forward. Keyboard focus follows the app while the pointer stays where you clicked.
+- **Switch with a click or Alt + Tab.** Select a preview or dock icon to bring an app forward. Hold **Alt** and press **Tab** to open the window switcher; keep holding Alt to keep it open, then release Alt to switch. Keyboard focus follows the app while the pointer stays where you clicked.
 - **Pick up where you left off.** Recent snapshots appear while fresh frames load. Each preview updates independently, so a slow window doesn't hold up the entire strip.
 - **Return to tiling.** Toggle Stage Manager off to restore windows to their workspaces. The menu bar excludes the hidden parking workspace and clears the highlight on empty workspaces.
 
@@ -125,7 +125,7 @@ Press **Super + I** and choose **Current** or **Editorial Mono** for the menu ba
 | --- | --- |
 | Super + Arrow keys | Move focus |
 | Super + Shift + Arrow keys | Move a window |
-| Alt + Tab or Super + Tab | Cycle windows |
+| Alt + Tab or Super + Tab | Cycle windows. With Stage Manager on, hold the modifier to keep the switcher open |
 | Super + Left drag / Right drag | Move / resize a window |
 | Super + Alt + Space | Toggle floating mode |
 | Super + F / Super + D | Toggle fullscreen / maximize |

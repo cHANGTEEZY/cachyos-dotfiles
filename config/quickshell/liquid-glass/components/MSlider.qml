@@ -32,6 +32,11 @@ Item {
     // live-value bindings (e.g. volume changing via media keys mid-drag).
     readonly property bool dragging: drag.active
     readonly property bool _pressed: drag.active || tap.pressed
+    // Follows the animated fill, so a readout beside the track stays in step
+    // with the bar instead of jumping ahead of the spring.
+    readonly property real shownValue: track.width > 0
+        ? Math.max(0, Math.min(root.maxValue, (fill.width / track.width) * root.maxValue))
+        : root.value
 
     signal moved(real value)
     signal committed(real value)
@@ -65,7 +70,7 @@ Item {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignRight
-        text: Math.round(root.value * 100)
+        text: Math.round(root.shownValue * 100)
         color: Material3.on.surfaceVariant
         font.family: Material3.fontFamilyMono
         font.pixelSize: Material3.labelSize

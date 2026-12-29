@@ -57,6 +57,7 @@ def directional(disp, args):
 # Recognisable programs inside long shell one-liners.
 PROGRAM_HINTS = [
     ("ipc call clipboard", "Clipboard history"),
+    ("ipc call stagemanager alttab", "Cycle windows"),
     ("ipc call stagemanager", "Stage Manager"),
     ("grim", "Screenshot to clipboard"),
     ("slurp", "Screenshot to clipboard"),
@@ -147,6 +148,21 @@ def main():
             continue
         seen.add(sig)
         binds.append({"action": action, "keys": keys})
+
+    # Alt+Tab is a Lua function so Stage Manager can reach parked windows.
+    # The dispatcher regex above never sees those binds.
+    if "cycleWindows" in text or "stagealttab" in text:
+        for keys, action in (
+            (["ALT", "Tab"], "Cycle windows"),
+            (["ALT", "SHIFT", "Tab"], "Cycle windows backward"),
+            (["SUPER", "Tab"], "Cycle windows"),
+            (["SUPER", "SHIFT", "Tab"], "Cycle windows backward"),
+        ):
+            sig = (action, tuple(keys))
+            if sig in seen:
+                continue
+            seen.add(sig)
+            binds.append({"action": action, "keys": keys})
 
     print(json.dumps(binds))
     return 0

@@ -98,7 +98,7 @@ Flickable {
             StatPill {
                 Layout.fillWidth: true; opacity: root.shown("sound volume audio") ? 1 : 0.25
                 iconName: AudioService.volumeIcon; label: "Sound"; on: !AudioService.muted
-                value: Math.round(AudioService.volume * 100) + "% · " + AudioService.label(AudioService.defaultSink)
+                value: Math.round(vol.value * 100) + "% · " + AudioService.label(AudioService.defaultSink)
                 onTapped: root.opened("sound")
             }
         }
