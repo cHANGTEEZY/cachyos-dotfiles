@@ -95,10 +95,8 @@ Item {
                         anchors.fill: parent
                         radius: track.editorial ? height / 2 : Material3.shapeSM
                         color: track.editorial ? Material3.on.surface : Material3.primary
-                        onTapped: {
-                            root.currentIndex = segment.index
-                            root.selected(segment.index)
-                        }
+                        // The parent owns currentIndex. Writing it here breaks its binding on the first tap.
+                        onTapped: root.selected(segment.index)
                     }
 
                     Text {

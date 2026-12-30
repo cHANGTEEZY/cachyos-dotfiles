@@ -11,6 +11,7 @@ Flickable {
     contentWidth: width
     contentHeight: col.implicitHeight + 48
     clip: true
+    interactive: !root.confirmOpen
 
     property var monitors: []          // [{ name, width, height, refreshRate, scale, modes: [...] }]
     property int monitorIndex: 0
@@ -27,6 +28,61 @@ Flickable {
     property bool vrr: false
 
     property bool dirty: false
+    // Live queries reflect the preview. Keep the first pre-edit rule per output.
+    property var restoreRules: ({})
+    property string reverting: ""
+    property string _queuedRevertName: ""
+    property string _queuedRevertRule: ""
+
+    readonly property int confirmDurationSeconds: 15
+    property bool confirmOpen: false
+    property int secondsLeft: confirmDurationSeconds
+    property string confirmMonitorName: ""
+    property string confirmPreviousAngle: ""
+    property string confirmNextAngle: ""
+
+    Timer {
+        id: confirmTimer
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            if (root.secondsLeft > 1) {
+                root.secondsLeft -= 1
+            } else {
+                stop()
+                root.secondsLeft = 0
+                root.revertMonitor()
+            }
+        }
+    }
+
+    function _setRestoreRule(name, rule) {
+        const next = Object.assign({}, root.restoreRules)
+        next[name] = rule
+        root.restoreRules = next
+    }
+
+    function _removeRestoreRule(name) {
+        const next = Object.assign({}, root.restoreRules)
+        delete next[name]
+        root.restoreRules = next
+    }
+
+    function revertAllPendingDetached() {
+        confirmTimer.stop()
+        root.confirmOpen = false
+        if (applyProc.running) return
+        const names = Object.keys(root.restoreRules)
+        if (names.length === 0) return
+        for (const name of names) {
+            const rule = root.restoreRules[name]
+            if (rule) Quickshell.execDetached(["hyprctl", "eval", rule])
+        }
+        root.restoreRules = ({})
+        root.syncFromMonitor()
+    }
+
+    Component.onDestruction: revertAllPendingDetached()
 
     // Pull live monitor info — including each monitor's `availableModes` —
     // straight from `hyprctl monitors -j`, mirroring the live-`hyprctl`
@@ -37,6 +93,7 @@ Flickable {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
+                    if (root.confirmOpen || root.reverting) return
                     const data = JSON.parse(text)
                     root.monitors = data.map(m => ({
                         name: m.name,
@@ -56,7 +113,18 @@ Flickable {
             }
         }
     }
-    function refreshMonitors() { monitorsProc.running = true }
+    Timer {
+        id: settledRefresh
+        interval: 350
+        onTriggered: root.refreshMonitors()
+    }
+    function refreshMonitors() {
+        if (root.confirmOpen) return
+        if (monitorsProc.running || evalProc.running || applyProc.running)
+            settledRefresh.restart()
+        else
+            monitorsProc.running = true
+    }
 
     function syncFromMonitor() {
         const m = root.monitor
@@ -74,7 +142,7 @@ Flickable {
         // 90° steps; 4-7 are the flipped variants, which this control doesn't
         // offer, so anything above 3 falls back to "Landscape".
         root.orientationIndex = m.transform >= 0 && m.transform <= 3 ? m.transform : 0
-        root.dirty = false
+        root.dirty = !!root.restoreRules[m.name]
     }
 
     // This Hyprland config is written in Lua, and the Lua parser rejects
@@ -85,7 +153,26 @@ Flickable {
         id: evalProc
         // Reread once the change has actually landed — rotating or moving one
         // monitor shifts the others, and a Qt.callLater would race the process.
-        onExited: root.refreshMonitors()
+        onExited: (code) => {
+            if (root.reverting && code === 0)
+                root._removeRestoreRule(root.reverting)
+            root.reverting = ""
+            if (root._queuedRevertRule !== "") {
+                const name = root._queuedRevertName
+                const rule = root._queuedRevertRule
+                root._queuedRevertName = ""
+                root._queuedRevertRule = ""
+                root.reverting = name
+                root.hyprEval(rule)
+                return
+            }
+            // A preview must never replace the baseline. Hyprland can still
+            // report the old transform immediately after eval returns.
+            if (!root.confirmOpen) {
+                root.syncFromMonitor()
+                settledRefresh.restart()
+            }
+        }
     }
     function hyprEval(lua) {
         evalProc.command = ["hyprctl", "eval", lua]
@@ -132,6 +219,19 @@ Flickable {
     function setTransform(index) {
         const m = root.monitor
         if (!m) return
+        const currentTransform = m.transform >= 0 && m.transform <= 3 ? m.transform : 0
+        if (index === currentTransform && !root.restoreRules[m.name]) return
+        if (!root.restoreRules[m.name]) {
+            const exact = m.width + "x" + m.height + "@" + m.refreshRate.toFixed(2) + "Hz"
+            root._setRestoreRule(m.name, root.monitorLua(m, {
+                mode: m.modes.includes(exact) ? exact : root.currentMode(m),
+                scale: String(m.scale)
+            }))
+            root.confirmPreviousAngle = root.orientationNames[currentTransform]
+        }
+        root.confirmMonitorName = m.name
+        root.confirmNextAngle = root.orientationNames[index]
+        root.dirty = true
         const mode = m.modes.length > root.resolutionIndex
             ? m.modes[root.resolutionIndex] : "preferred"
         root.hyprEval(root.monitorLua(m, {
@@ -139,6 +239,36 @@ Flickable {
             scale: root.scaleValue.toFixed(2),
             transform: index,
         }))
+        root.secondsLeft = root.confirmDurationSeconds
+        root.confirmOpen = true
+        confirmTimer.restart()
+    }
+
+    function keepAndApply() {
+        confirmTimer.stop()
+        root.confirmOpen = false
+        root.applyAll()
+    }
+
+    function revertMonitor() {
+        confirmTimer.stop()
+        const name = (root.confirmOpen && root.confirmMonitorName)
+            ? root.confirmMonitorName
+            : (root.monitor ? root.monitor.name : "")
+        root.confirmOpen = false
+        root.syncFromMonitor()
+        const rule = root.restoreRules[name]
+        if (!rule) {
+            root.syncFromMonitor()
+            return
+        }
+        if (evalProc.running) {
+            root._queuedRevertName = name
+            root._queuedRevertRule = rule
+            return
+        }
+        root.reverting = name
+        root.hyprEval(rule)
     }
 
     // "Apply" — hand every monitor's full description to the helper script,
@@ -146,9 +276,14 @@ Flickable {
     // `hl.monitor` block in hypr/modules/monitors.lua so it survives a reload.
     Process {
         id: applyProc
-        onExited: root.refreshMonitors()
+        onExited: (code) => {
+            if (code === 0) root.restoreRules = ({})
+            root.refreshMonitors()
+        }
     }
     function applyAll() {
+        confirmTimer.stop()
+        root.confirmOpen = false
         if (root.monitors.length === 0) return
         const payload = root.monitors.map((m, i) => {
             const placed = arrangement.positionFor(m.name)
@@ -218,8 +353,9 @@ Flickable {
             }
             SettingsRow {
                 label: "Orientation"
-                description: "Rotates the output. Applies immediately."
+                description: "Preview rotation immediately. Confirm within 15s or it reverts automatically."
                 SegmentedButton {
+                    enabled: !evalProc.running && !applyProc.running
                     options: root.orientationNames
                     currentIndex: root.orientationIndex
                     onSelected: (i) => { root.orientationIndex = i; root.setTransform(i) }
@@ -229,6 +365,7 @@ Flickable {
                 label: "Variable refresh rate"
                 description: "Reduce tearing for variable framerate content."
                 MSwitch {
+                    enabled: !evalProc.running && !applyProc.running
                     checked: root.vrr
                     onToggled: (c) => { root.vrr = c; root.setVrr(c) }
                 }
@@ -243,13 +380,15 @@ Flickable {
                     text: root.dirty ? "Apply" : "Applied"
                     iconName: "check"
                     variant: root.dirty ? "filled" : "tonal"
+                    enabled: !evalProc.running && !applyProc.running
                     onClicked: root.applyAll()
                 }
                 MButton {
                     text: "Revert"
                     iconName: "undo"
                     variant: "text"
-                    onClicked: root.syncFromMonitor()
+                    enabled: !evalProc.running && !applyProc.running
+                    onClicked: root.revertMonitor()
                 }
             }
         }
@@ -294,6 +433,7 @@ Flickable {
                     text: arrangement.dirty ? "Apply layout" : "Applied"
                     iconName: "check"
                     variant: arrangement.dirty ? "filled" : "tonal"
+                    enabled: !evalProc.running && !applyProc.running
                     onClicked: root.applyAll()
                 }
                 MButton {
@@ -339,6 +479,187 @@ Flickable {
                     property: "value"
                     value: NightLight.strength
                     when: !warmth.dragging
+                }
+            }
+        }
+    }
+
+    // Timed confirmation modal pinned to the Flickable viewport so users
+    // always have an obvious 15-second Apply/Revert prompt after rotating.
+    Item {
+        id: confirmOverlay
+        readonly property bool editorial: Material3.chromeEdges
+        x: root.contentX
+        y: root.contentY
+        width: root.width
+        height: root.height
+        z: 100
+        visible: opacity > 0.01
+        opacity: root.confirmOpen ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Material3.durationShort
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: Material3.withAlpha(Material3.background, 0.62)
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onClicked: root.revertMonitor()
+            onWheel: (wheel) => wheel.accepted = true
+        }
+
+        Glow {
+            visible: !confirmOverlay.editorial
+            anchors.fill: confirmPanel
+            color: Material3.primary
+            cornerRadius: Material3.shapeMD
+            spread: 8
+            strength: 0.16
+        }
+
+        Rectangle {
+            id: confirmPanel
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width - 48, confirmOverlay.editorial ? 400 : 380)
+            height: confirmLayout.implicitHeight + (confirmOverlay.editorial ? 52 : 44)
+            color: confirmOverlay.editorial
+                ? Material3.withAlpha(Material3.surfaceContainerHigh, 0.97)
+                : Material3.surfaceContainerHighest
+            radius: confirmOverlay.editorial ? 24 : Material3.shapeMD
+            border.width: 1
+            border.color: confirmOverlay.editorial
+                ? Material3.withAlpha(Material3.on.surface, 0.1)
+                : Material3.withAlpha(Material3.primary, 0.4)
+
+            ChromeEdge {
+                visible: confirmOverlay.editorial && Material3.chromeEdges
+                radius: confirmPanel.radius
+                restIntensity: 0.4
+            }
+
+            y: (parent.height - height) / 2 + (root.confirmOpen ? 0 : 10)
+            Behavior on y {
+                enabled: !Material3.reduceMotion
+                NumberAnimation {
+                    duration: Material3.durationShort
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            // Swallow clicks on the panel card so only the scrim reverts.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+            }
+
+            Column {
+                id: confirmLayout
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: confirmOverlay.editorial ? 26 : 22
+                spacing: 14
+
+                Rectangle {
+                    visible: confirmOverlay.editorial
+                    width: 46; height: 46; radius: 23
+                    color: Material3.withAlpha(Material3.primary, 0.14)
+                    border.width: 1
+                    border.color: Material3.withAlpha(Material3.primary, 0.3)
+                    Icon {
+                        anchors.centerIn: parent
+                        name: "monitor"
+                        size: 20
+                        color: Material3.primary
+                    }
+                }
+                Text {
+                    visible: confirmOverlay.editorial
+                    text: "Keep display orientation?"
+                    color: Material3.on.surface
+                    font.family: Material3.fontFamily
+                    font.pixelSize: 22
+                    font.weight: Font.Normal
+                }
+
+                Row {
+                    visible: !confirmOverlay.editorial
+                    spacing: 10
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "monitor"
+                        size: 22
+                        color: Material3.primary
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "KEEP DISPLAY ORIENTATION?"
+                        color: Material3.on.surface
+                        font.family: Material3.fontFamilyMono
+                        font.pixelSize: Material3.titleSize
+                        font.letterSpacing: 1.4
+                    }
+                }
+
+                Text {
+                    width: parent.width
+                    text: (root.confirmMonitorName ? root.confirmMonitorName + " " : "Display ")
+                        + "rotated from " + root.confirmPreviousAngle
+                        + " to " + root.confirmNextAngle
+                        + ". Reverting in " + root.secondsLeft + "s.\nEnter to apply  ·  Esc to revert."
+                    color: Material3.on.surfaceVariant
+                    font.family: Material3.fontFamily
+                    font.pixelSize: Material3.bodySize
+                    wrapMode: Text.WordWrap
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 4
+                    radius: 2
+                    color: Material3.withAlpha(Material3.on.surface, 0.12)
+                    clip: true
+
+                    Rectangle {
+                        height: parent.height
+                        radius: 2
+                        color: Material3.primary
+                        width: parent.width * Math.max(0, Math.min(1, root.secondsLeft / root.confirmDurationSeconds))
+                        Behavior on width {
+                            enabled: root.confirmOpen && !Material3.reduceMotion
+                            NumberAnimation {
+                                duration: 950
+                                easing.type: Easing.Linear
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    anchors.right: parent.right
+                    spacing: 10
+
+                    MButton {
+                        text: "Revert"
+                        iconName: "undo"
+                        variant: "outlined"
+                        onClicked: root.revertMonitor()
+                    }
+                    MButton {
+                        text: "Apply"
+                        iconName: "check"
+                        variant: "filled"
+                        onClicked: root.keepAndApply()
+                    }
                 }
             }
         }

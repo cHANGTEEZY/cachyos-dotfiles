@@ -9,6 +9,7 @@ Item {
     id: root
 
     property string currentId: ""
+    readonly property alias activeItem: loader.item
 
     readonly property var _sources: ({
         appearance:    "../sections/AppearanceSection.qml",
