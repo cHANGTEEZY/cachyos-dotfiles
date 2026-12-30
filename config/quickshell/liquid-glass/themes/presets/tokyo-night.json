@@ -1,0 +1,182 @@
+{
+  "name": "Tokyo Night",
+  "description": "Blue and violet glass over a sunset lake.",
+  "wallpaper": "tokyo-night-night-photo.jpg",
+  "wallpaperLight": "tokyo-night-day-photo.jpg",
+  "font": "JetBrainsMono Nerd Font",
+  "shape": [
+    3,
+    6,
+    10,
+    15,
+    22
+  ],
+  "glassRadius": 0.85,
+  "glow": {
+    "enabled": true,
+    "spread": 7,
+    "strength": 0.3
+  },
+  "surfaceTint": 0,
+  "dynamicColor": false,
+  "defaultAccent": "signature",
+  "accents": [
+    {
+      "key": "signature",
+      "name": "Signature",
+      "color": "#7aa2f7"
+    },
+    {
+      "key": "blue",
+      "name": "Blue",
+      "color": "#7aa2f7"
+    },
+    {
+      "key": "green",
+      "name": "Green",
+      "color": "#9ece6a"
+    },
+    {
+      "key": "purple",
+      "name": "Purple",
+      "color": "#ad8ee6"
+    },
+    {
+      "key": "gold",
+      "name": "Gold",
+      "color": "#e0af68"
+    },
+    {
+      "key": "red",
+      "name": "Red",
+      "color": "#f7768e"
+    }
+  ],
+  "dark": {
+    "primary": "#7aa2f7",
+    "primaryContainer": "#354161",
+    "secondary": "#449dab",
+    "secondaryContainer": "#263f4b",
+    "tertiary": "#ad8ee6",
+    "tertiaryContainer": "#433b5c",
+    "error": "#f7768e",
+    "errorContainer": "#583443",
+    "success": "#9ece6a",
+    "info": "#7aa2f7",
+    "background": "#1a1b26",
+    "surface": "#1e1f2a",
+    "surfaceVariant": "#353847",
+    "outline": "#707590",
+    "outlineVariant": "#45485b",
+    "surfaceContainerLowest": "#1a1b26",
+    "surfaceContainerLow": "#20222e",
+    "surfaceContainer": "#252734",
+    "surfaceContainerHigh": "#2b2d3b",
+    "surfaceContainerHighest": "#313342",
+    "on": {
+      "surface": "#a9b1d6",
+      "background": "#a9b1d6",
+      "surfaceVariant": "#a9b1d6",
+      "primary": "#1a1b26",
+      "primaryContainer": "#a9b1d6",
+      "secondary": "#1a1b26",
+      "secondaryContainer": "#a9b1d6",
+      "tertiary": "#1a1b26",
+      "tertiaryContainer": "#a9b1d6",
+      "error": "#1a1b26",
+      "errorContainer": "#a9b1d6"
+    }
+  },
+  "light": {
+    "primary": "#435988",
+    "primaryContainer": "#d1dffc",
+    "secondary": "#25565e",
+    "secondaryContainer": "#c2dee7",
+    "tertiary": "#5f4e7f",
+    "tertiaryContainer": "#dfdaf7",
+    "error": "#88414e",
+    "errorContainer": "#f4d3df",
+    "success": "#57713a",
+    "info": "#435988",
+    "background": "#f3f7fe",
+    "surface": "#eef2f9",
+    "surfaceVariant": "#cacdd5",
+    "outline": "#71737c",
+    "outlineVariant": "#b2b5bd",
+    "surfaceContainerLowest": "#f3f7fe",
+    "surfaceContainerLow": "#e9edf4",
+    "surfaceContainer": "#e2e5ed",
+    "surfaceContainerHigh": "#d9dde4",
+    "surfaceContainerHighest": "#d0d4db",
+    "on": {
+      "surface": "#1a1b26",
+      "background": "#1a1b26",
+      "surfaceVariant": "#1a1b26",
+      "primary": "#f3f7fe",
+      "primaryContainer": "#1a1b26",
+      "secondary": "#f3f7fe",
+      "secondaryContainer": "#1a1b26",
+      "tertiary": "#f3f7fe",
+      "tertiaryContainer": "#1a1b26",
+      "error": "#f3f7fe",
+      "errorContainer": "#1a1b26"
+    }
+  },
+  "terminal": {
+    "dark": {
+      "background": "#1a1b26",
+      "foreground": "#a9b1d6",
+      "cursor": "#c0caf5",
+      "selectionBackground": "#3c4a6f",
+      "selectionForeground": "#a9b1d6",
+      "colors": [
+        "#32344a",
+        "#f7768e",
+        "#9ece6a",
+        "#e0af68",
+        "#7aa2f7",
+        "#ad8ee6",
+        "#449dab",
+        "#787c99",
+        "#444b6a",
+        "#ff7a93",
+        "#b9f27c",
+        "#ff9e64",
+        "#7da6ff",
+        "#bb9af7",
+        "#0db9d7",
+        "#acb0d0"
+      ]
+    },
+    "light": {
+      "background": "#f3f7fe",
+      "foreground": "#1a1b26",
+      "cursor": "#435988",
+      "selectionBackground": "#c9d9fc",
+      "selectionForeground": "#1a1b26",
+      "colors": [
+        "#1c1d29",
+        "#88414e",
+        "#57713a",
+        "#7b6039",
+        "#435988",
+        "#5f4e7f",
+        "#25565e",
+        "#424454",
+        "#25293a",
+        "#8c4351",
+        "#668544",
+        "#8c5737",
+        "#455b8c",
+        "#675588",
+        "#076676",
+        "#5f6172"
+      ]
+    }
+  },
+  "fontMono": "JetBrainsMono Nerd Font",
+  "effects": {
+    "chromeEdges": true
+  },
+  "icons": "lucide"
+}

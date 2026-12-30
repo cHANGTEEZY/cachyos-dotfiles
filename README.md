@@ -173,6 +173,8 @@ Press **Super + Shift + T** to open the theme switcher. Arrow keys and **Enter**
 
 A theme sets the glass, its corner shape, the wallpaper and window borders, and recolors Alacritty, kitty, btop, cava, rofi, dunst, GTK and Qt apps, Zed ("Liquid Glass" theme) and Neovim. Light and dark also reach browsers and other apps that follow the desktop setting. Terminals and editors change while open; GTK apps pick up new colors when they start. **Material You** takes its accent from the wallpaper.
 
+The Appearance card previews the active theme and a shortcut to another preset. Choose **View all** to browse the full collection, including Catppuccin, Copper Dunes, Everforest, Nord, Plum Orbit, Tidal Glass and Tokyo Night. Each includes separate [day and night photographs](config/quickshell/liquid-glass/themes/photo-sources.md).
+
 **Control Center → Appearance** changes the accent color, typography, corner shape and motion. Super + Shift + W still opens the wallpaper picker if you want a different image.
 
 | To change | Start here |

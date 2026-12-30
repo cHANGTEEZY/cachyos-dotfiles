@@ -1,0 +1,177 @@
+{
+  "name": "Plum Orbit",
+  "description": "Orchid and rose around a ringed planet.",
+  "wallpaper": "plum-orbit-night-photo.jpg",
+  "wallpaperLight": "plum-orbit-day-photo.jpg",
+  "font": "JetBrainsMono Nerd Font",
+  "shape": [
+    3,
+    6,
+    10,
+    15,
+    22
+  ],
+  "glassRadius": 0.85,
+  "glow": {
+    "enabled": true,
+    "spread": 7,
+    "strength": 0.3
+  },
+  "surfaceTint": 0,
+  "dynamicColor": false,
+  "defaultAccent": "signature",
+  "accents": [
+    {
+      "key": "signature",
+      "name": "Signature",
+      "color": "#deb0ff"
+    },
+    {
+      "key": "mist",
+      "name": "Mist",
+      "color": "#ff9dbc"
+    },
+    {
+      "key": "glow",
+      "name": "Glow",
+      "color": "#9faeff"
+    },
+    {
+      "key": "coral",
+      "name": "Coral",
+      "color": "#ff938a"
+    },
+    {
+      "key": "sage",
+      "name": "Sage",
+      "color": "#94d69f"
+    }
+  ],
+  "dark": {
+    "primary": "#deb0ff",
+    "primaryContainer": "#503d63",
+    "secondary": "#ff9dbc",
+    "secondaryContainer": "#583852",
+    "tertiary": "#9faeff",
+    "tertiaryContainer": "#403d63",
+    "error": "#ff9696",
+    "errorContainer": "#583749",
+    "success": "#8cdead",
+    "info": "#94caff",
+    "background": "#21172f",
+    "surface": "#261c34",
+    "surfaceVariant": "#483c54",
+    "outline": "#9889a1",
+    "outlineVariant": "#5d5169",
+    "surfaceContainerLowest": "#21172f",
+    "surfaceContainerLow": "#2c2139",
+    "surfaceContainer": "#322840",
+    "surfaceContainerHigh": "#3b3048",
+    "surfaceContainerHighest": "#443850",
+    "on": {
+      "surface": "#f9e7ff",
+      "background": "#f9e7ff",
+      "surfaceVariant": "#d4c4dc",
+      "primary": "#21172f",
+      "primaryContainer": "#f9e7ff",
+      "secondary": "#21172f",
+      "secondaryContainer": "#f9e7ff",
+      "tertiary": "#21172f",
+      "tertiaryContainer": "#f9e7ff",
+      "error": "#21172f",
+      "errorContainer": "#f9e7ff"
+    }
+  },
+  "light": {
+    "primary": "#6b4d81",
+    "primaryContainer": "#f2deff",
+    "secondary": "#76476c",
+    "secondaryContainer": "#fad9ee",
+    "tertiary": "#584c81",
+    "tertiaryContainer": "#e2ddff",
+    "error": "#764560",
+    "errorContainer": "#fad7e5",
+    "success": "#525b67",
+    "info": "#555581",
+    "background": "#f8edff",
+    "surface": "#f3e8fa",
+    "surfaceVariant": "#d5c8de",
+    "outline": "#8e7c9a",
+    "outlineVariant": "#c2b4cc",
+    "surfaceContainerLowest": "#f8edff",
+    "surfaceContainerLow": "#eee3f6",
+    "surfaceContainer": "#e9ddf0",
+    "surfaceContainerHigh": "#e1d4e9",
+    "surfaceContainerHighest": "#d9cce2",
+    "on": {
+      "surface": "#382048",
+      "background": "#382048",
+      "surfaceVariant": "#594367",
+      "primary": "#f8edff",
+      "primaryContainer": "#382048",
+      "secondary": "#f8edff",
+      "secondaryContainer": "#382048",
+      "tertiary": "#f8edff",
+      "tertiaryContainer": "#382048",
+      "error": "#f8edff",
+      "errorContainer": "#382048"
+    }
+  },
+  "terminal": {
+    "dark": {
+      "background": "#21172f",
+      "foreground": "#f9e7ff",
+      "cursor": "#deb0ff",
+      "selectionBackground": "#5d4872",
+      "selectionForeground": "#f9e7ff",
+      "colors": [
+        "#21172f",
+        "#ff9090",
+        "#8cdead",
+        "#f9cf80",
+        "#94caff",
+        "#dfa6fb",
+        "#79dfdd",
+        "#f9e7ff",
+        "#9c8ea6",
+        "#fe9fa3",
+        "#9fe0bb",
+        "#f9d396",
+        "#a5cfff",
+        "#e3b1fc",
+        "#8fe0e3",
+        "#f9e7ff"
+      ]
+    },
+    "light": {
+      "background": "#f8edff",
+      "foreground": "#382048",
+      "cursor": "#6b4d81",
+      "selectionBackground": "#f0d9ff",
+      "selectionForeground": "#382048",
+      "colors": [
+        "#f8edff",
+        "#76435e",
+        "#525b67",
+        "#745659",
+        "#555581",
+        "#6c4a7f",
+        "#4c5b76",
+        "#382048",
+        "#8b7897",
+        "#6b3d5a",
+        "#4e5162",
+        "#6a4d56",
+        "#504c77",
+        "#634376",
+        "#49516e",
+        "#382048"
+      ]
+    }
+  },
+  "fontMono": "JetBrainsMono Nerd Font",
+  "effects": {
+    "chromeEdges": true
+  },
+  "icons": "lucide"
+}
