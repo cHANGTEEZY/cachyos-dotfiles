@@ -1,0 +1,177 @@
+{
+  "name": "Copper Dunes",
+  "description": "Copper and apricot over wind-carved dunes.",
+  "wallpaper": "copper-dunes-night-photo.jpg",
+  "wallpaperLight": "copper-dunes-day-photo.jpg",
+  "font": "JetBrainsMono Nerd Font",
+  "shape": [
+    3,
+    6,
+    10,
+    15,
+    22
+  ],
+  "glassRadius": 0.85,
+  "glow": {
+    "enabled": true,
+    "spread": 7,
+    "strength": 0.3
+  },
+  "surfaceTint": 0,
+  "dynamicColor": false,
+  "defaultAccent": "signature",
+  "accents": [
+    {
+      "key": "signature",
+      "name": "Signature",
+      "color": "#ffac70"
+    },
+    {
+      "key": "mist",
+      "name": "Mist",
+      "color": "#e99686"
+    },
+    {
+      "key": "glow",
+      "name": "Glow",
+      "color": "#f6d18a"
+    },
+    {
+      "key": "coral",
+      "name": "Coral",
+      "color": "#ff938a"
+    },
+    {
+      "key": "sage",
+      "name": "Sage",
+      "color": "#94d69f"
+    }
+  ],
+  "dark": {
+    "primary": "#ffac70",
+    "primaryContainer": "#5a3e2c",
+    "secondary": "#e99686",
+    "secondaryContainer": "#543832",
+    "tertiary": "#f6d18a",
+    "tertiaryContainer": "#584733",
+    "error": "#ff9696",
+    "errorContainer": "#5a3836",
+    "success": "#8cdead",
+    "info": "#94caff",
+    "background": "#231916",
+    "surface": "#281e1b",
+    "surfaceVariant": "#4b3e38",
+    "outline": "#9c8a7e",
+    "outlineVariant": "#61534b",
+    "surfaceContainerLowest": "#231916",
+    "surfaceContainerLow": "#2e231f",
+    "surfaceContainer": "#352925",
+    "surfaceContainerHigh": "#3d322d",
+    "surfaceContainerHighest": "#463a34",
+    "on": {
+      "surface": "#ffe7d3",
+      "background": "#ffe7d3",
+      "surfaceVariant": "#dac4b3",
+      "primary": "#231916",
+      "primaryContainer": "#ffe7d3",
+      "secondary": "#231916",
+      "secondaryContainer": "#ffe7d3",
+      "tertiary": "#231916",
+      "tertiaryContainer": "#ffe7d3",
+      "error": "#231916",
+      "errorContainer": "#ffe7d3"
+    }
+  },
+  "light": {
+    "primary": "#7c4e35",
+    "primaryContainer": "#ffe0c1",
+    "secondary": "#75473c",
+    "secondaryContainer": "#fadac6",
+    "tertiary": "#795a3d",
+    "tertiaryContainer": "#fde9c8",
+    "error": "#7c4741",
+    "errorContainer": "#ffdaca",
+    "success": "#585e48",
+    "info": "#5b5762",
+    "background": "#fff1dc",
+    "surface": "#faecd7",
+    "surfaceVariant": "#ddccb9",
+    "outline": "#968072",
+    "outlineVariant": "#cab8a6",
+    "surfaceContainerLowest": "#fff1dc",
+    "surfaceContainerLow": "#f6e7d2",
+    "surfaceContainer": "#f0e1cd",
+    "surfaceContainerHigh": "#e8d8c5",
+    "surfaceContainerHighest": "#e1d0bd",
+    "on": {
+      "surface": "#41241b",
+      "background": "#41241b",
+      "surfaceVariant": "#61473c",
+      "primary": "#fff1dc",
+      "primaryContainer": "#41241b",
+      "secondary": "#fff1dc",
+      "secondaryContainer": "#41241b",
+      "tertiary": "#fff1dc",
+      "tertiaryContainer": "#41241b",
+      "error": "#fff1dc",
+      "errorContainer": "#41241b"
+    }
+  },
+  "terminal": {
+    "dark": {
+      "background": "#231916",
+      "foreground": "#ffe7d3",
+      "cursor": "#ffac70",
+      "selectionBackground": "#694833",
+      "selectionForeground": "#ffe7d3",
+      "colors": [
+        "#231916",
+        "#ff9090",
+        "#8cdead",
+        "#f9cf80",
+        "#94caff",
+        "#dfa6fb",
+        "#79dfdd",
+        "#ffe7d3",
+        "#a08e82",
+        "#ff9f9b",
+        "#a0e0b3",
+        "#fad38e",
+        "#a6cff8",
+        "#e4b1f4",
+        "#90e0db",
+        "#ffe7d3"
+      ]
+    },
+    "light": {
+      "background": "#fff1dc",
+      "foreground": "#41241b",
+      "cursor": "#7c4e35",
+      "selectionBackground": "#ffdbb9",
+      "selectionForeground": "#41241b",
+      "colors": [
+        "#fff1dc",
+        "#7c453f",
+        "#585e48",
+        "#7a593a",
+        "#5b5762",
+        "#724c60",
+        "#525e57",
+        "#41241b",
+        "#937c6e",
+        "#723f39",
+        "#545440",
+        "#705035",
+        "#574e56",
+        "#6a4554",
+        "#4f544d",
+        "#41241b"
+      ]
+    }
+  },
+  "fontMono": "JetBrainsMono Nerd Font",
+  "effects": {
+    "chromeEdges": true
+  },
+  "icons": "lucide"
+}

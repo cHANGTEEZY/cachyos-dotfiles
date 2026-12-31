@@ -117,24 +117,39 @@ Flickable {
                 opacity: root.shown("appearance theme colour color dark light font") ? 1 : 0.25
                 onOpened: (id) => root.opened(id)
 
-                Row {
-                    id: presetRow
+                Flow {
+                    id: presetGrid
+                    readonly property int columns: Math.max(1, Math.min(3, Math.floor((width + spacing) / (150 + spacing))))
                     width: parent.width
                     spacing: 10
+                    readonly property int tileWidth: Math.floor((width - (columns - 1) * spacing) / columns)
+                    FolderListModel {
+                        id: presetFiles
+                        folder: "file://" + Quickshell.shellPath("themes/presets")
+                        nameFilters: ["*.json"]
+                        showDirs: false
+                        sortField: FolderListModel.Name
+                    }
                     Repeater {
-                        model: FolderListModel {
-                            folder: "file://" + Quickshell.shellPath("themes/presets")
-                            nameFilters: ["*.json"]
-                            showDirs: false
+                        model: {
+                            const picks = []
+                            for (let i = 0; i < presetFiles.count; ++i) {
+                                const name = presetFiles.get(i, "fileBaseName")
+                                const entry = { name: name, path: presetFiles.get(i, "filePath") }
+                                if (name === Material3.presetId) picks.unshift(entry)
+                                else picks.push(entry)
+                            }
+                            return picks.slice(0, Math.max(1, presetGrid.columns - 1))
                         }
                         delegate: Rectangle {
                             id: pv
-                            required property string fileBaseName
-                            required property string filePath
+                            required property var modelData
+                            readonly property string fileBaseName: modelData.name
+                            readonly property string filePath: modelData.path
                             property var info: null
                             readonly property var sc: info ? info.dark : null
                             readonly property bool current: fileBaseName === Material3.presetId
-                            width: (presetRow.width - 20) / 3
+                            width: presetGrid.tileWidth
                             height: 92
                             radius: 14
                             color: sc ? sc.surface : "transparent"
@@ -160,6 +175,21 @@ Flickable {
                             }
                             StateLayer { radius: 14; color: Material3.on.surface; onTapped: Material3.applyTheme(pv.fileBaseName) }
                         }
+                    }
+                    Rectangle {
+                        width: presetGrid.tileWidth
+                        height: 92
+                        radius: 14
+                        color: Material3.withAlpha(Material3.on.surface, 0.06)
+                        border.color: Material3.withAlpha(Material3.on.surface, 0.15)
+                        Text {
+                            anchors.centerIn: parent
+                            text: "View all (" + presetFiles.count + ")  ›"
+                            color: Material3.on.surface
+                            font.family: Material3.fontFamily
+                            font.pixelSize: Material3.labelSize + 1
+                        }
+                        StateLayer { radius: 14; color: Material3.on.surface; onTapped: root.opened("appearance") }
                     }
                 }
                 Row {
