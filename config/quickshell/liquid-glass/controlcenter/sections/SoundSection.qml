@@ -57,9 +57,9 @@ Flickable {
                         width: parent.width
                         title: AudioService.label(sinkRow.modelData)
                         subtitle: {
-                            const bt = AudioService.isBluetooth(sinkRow.modelData)
-                                ? "Bluetooth" : "Built-in"
-                            return sinkRow.isDefault ? bt + " · Default output" : bt
+                            const kind = AudioService.isAirPlay(sinkRow.modelData) ? "AirPlay"
+                                : AudioService.isBluetooth(sinkRow.modelData) ? "Bluetooth" : "Built-in"
+                            return sinkRow.isDefault ? kind + " · Default output" : kind
                         }
                         active: sinkRow.isDefault
                         iconName: AudioService.iconFor(sinkRow.modelData)

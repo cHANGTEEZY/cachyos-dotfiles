@@ -8,7 +8,7 @@ import "../shade"
 import "../themes"
 
 // The menu bar's control center, laid out like the macOS one: a connectivity
-// group beside a Do Not Disturb tile, then Display, Sound and Now Playing.
+// group beside Do Not Disturb and Dark Mode, then Display, Sound and Now Playing.
 // Every control drives a service the shell already has.
 Rectangle {
     id: card
@@ -16,12 +16,16 @@ Rectangle {
     property var screen
     // How far open the card is, 0..1: the bar scales and fades it with this.
     property real show: 1
+    // Asks the bar to close the control center.
+    signal dismiss()
+
+    // The Sound tile's list of outputs. Closed again for the next time.
+    property bool outputsOpen: false
+    onShowChanged: if (show < 0.01) outputsOpen = false
 
     // Brightness is read over DDC, which is slow, so the bar asks for it when
     // the panel opens instead of polling.
     function refresh() { brightness.refresh() }
-
-    readonly property color accent: Material3.primary
 
     // A machine on a cable has no Wi-Fi adapter, and its radio still reads as on.
     readonly property bool wifiOn: ConnectivityService.wifiAvailable && Networking.wifiEnabled
@@ -145,6 +149,65 @@ Rectangle {
         TapHandler { onTapped: row.toggled() }
     }
 
+    // A tile that is one switch: a round state icon, a name, and its state.
+    component ToggleTile: Tile {
+        id: tile
+        property string iconName: ""
+        property string label: ""
+        property string detail: ""
+        property bool on: false
+        signal toggled()
+
+        width: parent ? parent.width : 0
+
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: Material3.glassWash
+            opacity: tileHover.hovered ? 0.05 : 0
+        }
+        Rectangle {
+            id: tileDot
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            width: 32
+            height: 32
+            radius: 16
+            color: tile.on ? Material3.primary : Material3.glassFill(0.14)
+            Behavior on color { ColorAnimation { duration: Material3.durationShort } }
+
+            Icon {
+                anchors.centerIn: parent
+                name: tile.iconName
+                size: 16
+                fill: true
+                color: tile.on ? Material3.on.primary : Material3.glassInk
+            }
+        }
+        Column {
+            anchors.left: tileDot.right
+            anchors.leftMargin: 10
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 1
+
+            Heading {
+                width: parent.width
+                text: tile.label
+                font.weight: Font.Medium
+                wrapMode: Text.WordWrap
+            }
+            Caption {
+                width: parent.width
+                text: tile.detail
+            }
+        }
+        HoverHandler { id: tileHover }
+        TapHandler { onTapped: tile.toggled() }
+    }
+
     Column {
         id: content
         anchors.left: parent.left
@@ -200,57 +263,29 @@ Rectangle {
                 }
             }
 
-            Tile {
+            Column {
                 width: (parent.width - 10) / 2
-                height: linkTile.height
+                spacing: 10
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: parent.radius
-                    color: Material3.glassWash
-                    opacity: dndHover.hovered ? 0.05 : 0
+                ToggleTile {
+                    height: (linkTile.height - 10) / 2
+                    iconName: "dark_mode"
+                    label: "Do Not Disturb"
+                    detail: DndStore.active ? "On" : "Off"
+                    on: DndStore.active
+                    onToggled: DndStore.toggle()
                 }
-
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.margins: 12
-                    width: 34
-                    height: 34
-                    radius: 17
-                    color: DndStore.active ? card.accent : Material3.glassFill(0.14)
-                    Behavior on color { ColorAnimation { duration: Material3.durationShort } }
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: "dark_mode"
-                        size: 18
-                        fill: true
-                        color: DndStore.active ? Material3.on.primary : Material3.glassInk
-                    }
+                // Recolors the whole desktop, like the theme switcher's L and
+                // D keys. Turns off the switch by time of day if that is on.
+                ToggleTile {
+                    height: (linkTile.height - 10) / 2
+                    iconName: "contrast"
+                    label: "Dark Mode"
+                    detail: (Material3.darkMode ? "On" : "Off")
+                        + (Material3.themeMode === "auto" ? " \u00b7 Auto" : "")
+                    on: Material3.darkMode
+                    onToggled: Material3.toggleDark()
                 }
-
-                Column {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 12
-                    spacing: 2
-
-                    Heading {
-                        width: parent.width
-                        text: "Do Not Disturb"
-                        font.weight: Font.Medium
-                        wrapMode: Text.WordWrap
-                    }
-                    Caption {
-                        width: parent.width
-                        text: DndStore.active ? "On" : "Off"
-                    }
-                }
-
-                HoverHandler { id: dndHover }
-                TapHandler { onTapped: DndStore.toggle() }
             }
         }
 
@@ -297,16 +332,53 @@ Rectangle {
 
                 Item {
                     width: parent.width
-                    height: soundHeading.implicitHeight
+                    height: 24
 
-                    Heading { id: soundHeading; text: "Sound" }
-                    Caption {
-                        anchors.left: soundHeading.right
-                        anchors.leftMargin: 12
+                    Heading {
+                        id: soundHeading
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Sound"
+                    }
+
+                    // The output in use. Opens the list of the others.
+                    Rectangle {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        horizontalAlignment: Text.AlignRight
-                        text: AudioService.label(AudioService.defaultSink)
+                        width: outputRow.implicitWidth + 18
+                        height: 24
+                        radius: Material3.glassRadius(8)
+                        color: Material3.glassFill(outputHover.hovered || card.outputsOpen ? 0.16 : 0.08)
+
+                        Row {
+                            id: outputRow
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: AudioService.iconFor(AudioService.defaultSink)
+                                size: 12
+                                color: Material3.glassInk
+                            }
+                            Caption {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, 190)
+                                text: AudioService.label(AudioService.defaultSink)
+                                color: Material3.glassInk
+                            }
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "expand_more"
+                                size: 12
+                                color: Material3.glassDim
+                                rotation: card.outputsOpen ? 180 : 0
+                                Behavior on rotation {
+                                    NumberAnimation { duration: Material3.durationMedium; easing.type: Easing.OutCubic }
+                                }
+                            }
+                        }
+                        HoverHandler { id: outputHover }
+                        TapHandler { onTapped: card.outputsOpen = !card.outputsOpen }
                     }
                 }
 
@@ -335,6 +407,23 @@ Rectangle {
                         iconName: AudioService.muted ? "volume_off" : AudioService.iconFor(AudioService.defaultSink)
                         lit: AudioService.muted
                         onTapped: AudioService.toggleMute(AudioService.defaultSink)
+                    }
+                }
+
+                Item {
+                    visible: height > 0
+                    width: parent.width
+                    height: card.outputsOpen && outputs.item ? outputs.item.implicitHeight : 0
+                    clip: true
+                    Behavior on height {
+                        NumberAnimation { duration: Material3.durationMedium; easing.type: Easing.OutCubic }
+                    }
+
+                    Loader {
+                        id: outputs
+                        width: parent.width
+                        active: card.outputsOpen || parent.height > 0
+                        sourceComponent: OutputList { onDismiss: card.dismiss() }
                     }
                 }
             }

@@ -118,166 +118,6 @@ Rectangle {
         }
     }
 
-    component Separator: Item {
-        width: parent ? parent.width : 0
-        height: 9
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            height: 1
-            color: Material3.glassFill(0.12)
-        }
-    }
-
-    // Small heading above a group of entries.
-    component Section: Item {
-        property alias text: sectionText.text
-        width: parent ? parent.width : 0
-        height: 22
-
-        Text {
-            id: sectionText
-            anchors.left: parent.left
-            anchors.leftMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            color: Material3.glassDim
-            font.family: Material3.fontFamily
-            font.pixelSize: 11
-            font.weight: Font.DemiBold
-        }
-    }
-
-    // A line of plain text, for empty lists and status.
-    component Note: Item {
-        property alias text: noteText.text
-        width: parent ? parent.width : 0
-        height: 28
-
-        Text {
-            id: noteText
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            color: Material3.glassDim
-            font.family: Material3.fontFamily
-            font.pixelSize: 12
-            elide: Text.ElideRight
-        }
-    }
-
-    // A network, device or output: a round icon that takes the accent when it is
-    // the one in use, its name, and an optional detail and trailing icon.
-    component Entry: Item {
-        id: entry
-        property string iconName: ""
-        property string label: ""
-        property string detail: ""
-        property string trailingIcon: ""
-        property bool lit: false
-        signal tapped()
-
-        width: parent ? parent.width : 0
-        height: 36
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Material3.glassRadius(8)
-            color: Material3.glassWash
-            opacity: entryHover.hovered ? 0.1 : 0
-        }
-        Rectangle {
-            id: entryDot
-            anchors.left: parent.left
-            anchors.leftMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            width: 26
-            height: 26
-            radius: 13
-            color: entry.lit ? Material3.primary : Material3.glassFill(0.14)
-
-            Icon {
-                anchors.centerIn: parent
-                name: entry.iconName
-                size: 14
-                fill: true
-                color: entry.lit ? Material3.on.primary : Material3.glassInk
-            }
-        }
-        Column {
-            anchors.left: entryDot.right
-            anchors.leftMargin: 9
-            anchors.right: entryTrail.left
-            anchors.rightMargin: 6
-            anchors.verticalCenter: parent.verticalCenter
-
-            Text {
-                width: parent.width
-                text: entry.label
-                color: Material3.glassInk
-                font.family: Material3.fontFamily
-                font.pixelSize: 13
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-            }
-            Text {
-                width: parent.width
-                visible: entry.detail !== ""
-                text: entry.detail
-                color: Material3.glassDim
-                font.family: Material3.fontFamily
-                font.pixelSize: 10
-                elide: Text.ElideRight
-            }
-        }
-        Icon {
-            id: entryTrail
-            anchors.right: parent.right
-            anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            width: entry.trailingIcon !== "" ? 14 : 0
-            visible: entry.trailingIcon !== ""
-            name: entry.trailingIcon !== "" ? entry.trailingIcon : "circle"
-            size: 12
-            color: Material3.glassDim
-        }
-        HoverHandler { id: entryHover }
-        TapHandler { onTapped: entry.tapped() }
-    }
-
-    // A command at the bottom of a menu, like "Wi-Fi Settings…".
-    component Command: Item {
-        id: action
-        property string label: ""
-        signal tapped()
-
-        width: parent ? parent.width : 0
-        height: 28
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Material3.glassRadius(8)
-            color: Material3.glassWash
-            opacity: actionHover.hovered ? 0.1 : 0
-        }
-        Text {
-            anchors.left: parent.left
-            anchors.leftMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            text: action.label
-            color: Material3.glassInk
-            font.family: Material3.fontFamily
-            font.pixelSize: 13
-        }
-        HoverHandler { id: actionHover }
-        TapHandler { onTapped: action.tapped() }
-    }
-
     Loader {
         id: loader
         anchors.left: parent.left
@@ -306,7 +146,7 @@ Rectangle {
                 on: Networking.wifiEnabled
                 onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
             }
-            Separator {}
+            MenuParts.Separator {}
 
             Flickable {
                 visible: Networking.wifiEnabled && ConnectivityService.wifiNetworks.length > 0
@@ -324,7 +164,7 @@ Rectangle {
                     Repeater {
                         model: Networking.wifiEnabled ? ConnectivityService.wifiNetworks : []
 
-                        delegate: Entry {
+                        delegate: MenuParts.Entry {
                             required property var modelData
                             iconName: "wifi"
                             label: modelData.name
@@ -337,15 +177,15 @@ Rectangle {
                     }
                 }
             }
-            Note {
+            MenuParts.Note {
                 visible: !Networking.wifiEnabled || ConnectivityService.wifiNetworks.length === 0
                 text: !ConnectivityService.wifiAvailable ? "No Wi-Fi adapter found"
                     : !Networking.wifiEnabled ? "Wi-Fi is off"
                     : ConnectivityService.wifiScanning ? "Looking for networks\u2026" : "No networks found"
             }
 
-            Separator {}
-            Command {
+            MenuParts.Separator {}
+            MenuParts.Command {
                 label: "Wi-Fi Settings\u2026"
                 onTapped: menu.openSettings()
             }
@@ -365,7 +205,7 @@ Rectangle {
                 on: ConnectivityService.btEnabled
                 onToggled: Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled
             }
-            Separator {}
+            MenuParts.Separator {}
 
             Flickable {
                 visible: ConnectivityService.btEnabled && ConnectivityService.btDevices.length > 0
@@ -382,7 +222,7 @@ Rectangle {
                     Repeater {
                         model: ConnectivityService.btEnabled ? ConnectivityService.btDevices : []
 
-                        delegate: Entry {
+                        delegate: MenuParts.Entry {
                             required property var modelData
                             iconName: modelData.connected ? "bluetooth_connected" : "bluetooth"
                             label: ConnectivityService.btLabel(modelData)
@@ -393,15 +233,15 @@ Rectangle {
                     }
                 }
             }
-            Note {
+            MenuParts.Note {
                 visible: !ConnectivityService.btEnabled || ConnectivityService.btDevices.length === 0
                 text: !ConnectivityService.btAvailable ? "Bluetooth is not available"
                     : !ConnectivityService.btEnabled ? "Bluetooth is off"
                     : ConnectivityService.btScanning ? "Looking for devices\u2026" : "No devices found"
             }
 
-            Separator {}
-            Command {
+            MenuParts.Separator {}
+            MenuParts.Command {
                 label: "Bluetooth Settings\u2026"
                 onTapped: menu.openSettings()
             }
@@ -438,27 +278,11 @@ Rectangle {
                     }
                 }
             }
-            Separator {}
-            Section { text: "Output" }
+            MenuParts.Separator {}
+            OutputList { onDismiss: menu.dismiss() }
 
-            Repeater {
-                model: AudioService.sinks
-
-                delegate: Entry {
-                    required property var modelData
-                    iconName: AudioService.iconFor(modelData)
-                    label: AudioService.label(modelData)
-                    lit: modelData === AudioService.defaultSink
-                    onTapped: AudioService.setDefaultSink(modelData)
-                }
-            }
-            Note {
-                visible: AudioService.sinks.length === 0
-                text: "No output devices"
-            }
-
-            Separator {}
-            Command {
+            MenuParts.Separator {}
+            MenuParts.Command {
                 label: "Sound Settings\u2026"
                 onTapped: menu.openSettings()
             }
@@ -488,15 +312,15 @@ Rectangle {
 
         Column {
             Title { text: "Focus" }
-            Entry {
+            MenuParts.Entry {
                 iconName: "dark_mode"
                 label: "Do Not Disturb"
                 detail: DndStore.active ? "On" : "Off"
                 lit: DndStore.active
                 onTapped: DndStore.toggle()
             }
-            Separator {}
-            Command {
+            MenuParts.Separator {}
+            MenuParts.Command {
                 label: "Notification Settings\u2026"
                 onTapped: menu.openSettings()
             }
@@ -517,11 +341,11 @@ Rectangle {
                 text: "Battery"
                 value: batteryCol.device ? Math.round(batteryCol.device.percentage * 100) + "%" : ""
             }
-            Note {
+            MenuParts.Note {
                 text: "Power Source: " + (batteryCol.charging || batteryCol.full ? "Power Adapter" : "Battery")
             }
-            Separator {}
-            Command {
+            MenuParts.Separator {}
+            MenuParts.Command {
                 label: "Battery Settings\u2026"
                 onTapped: menu.openSettings()
             }

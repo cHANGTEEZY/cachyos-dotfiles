@@ -54,9 +54,24 @@ Press **Super + Space** to open Spotlight. Press **Tab** to switch between app s
 | Surface | What you can do |
 | --- | --- |
 | **Dock** | Drag icons to reorder them. Right-click an app to keep it in the dock, remove it or quit it. |
-| **Menu bar** | Switch workspaces, manage Wi-Fi and Bluetooth, adjust sound, control playback or click the date to open the world clock. |
+| **Menu bar** | Switch workspaces, manage Wi-Fi and Bluetooth, adjust sound, control playback or click the date to open the world clock. Its control center also switches Dark Mode and the sound output. |
 | **Control Center** | Press **Super + I** to choose a theme, adjust typography and motion, configure displays or look up shortcuts. |
 | **Lock screen** | Press **Super + L** to lock with Liquid Glass. The startup script falls back to hyprlock if the Quickshell lock screen fails to load. |
+
+### HomePod and other AirPlay speakers
+
+Click the speaker icon in the menu bar and choose **Set Up AirPlay…**, or run [setup-airplay.sh](config/quickshell/liquid-glass/scripts/setup-airplay.sh). It builds [pw-airplay](https://github.com/superlemon57/pw-airplay), adds a small system clock service and opens the ports it needs in UFW. Each speaker then appears under **AirPlay** in the Sound menu, and in the control center when you click the output name in the Sound tile.
+
+The speaker must be on the same network as the computer, not behind a second router. Sound arrives about 2.4 seconds late. Video players that read the reported delay stay in sync, but games do not.
+
+Once a HomePod has been found, it gets its own icon in the menu bar. The panel behind it can:
+
+- make the HomePod the sound output, and switch back to the previous one
+- set its volume, which stays in step with the volume keys and with changes made on the HomePod
+- show and control what is playing, from this computer or from a phone
+- keep timers that ring on the HomePod, such as `12 pasta` or `1h 30m`
+
+The timers belong to this computer. Apple gives other devices no access to the timers Siri keeps, and the HomePod's temperature and humidity can be read only by the Apple Home it is paired to.
 
 ## Install
 

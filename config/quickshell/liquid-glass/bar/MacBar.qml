@@ -23,12 +23,13 @@ Item {
     // Asks the shell to open the launcher, which is shared by every screen.
     signal spotlightRequested()
 
-    // The one popup that is open: "" for none, "apple", "cc", "clock", or a
+    // The one popup that is open: "" for none, "apple", "cc", "clock", "homepod", or a
     // status menu: wifi | bluetooth | sound | playing | focus | battery.
     property string panel: ""
     readonly property bool appleOpen: panel === "apple"
     readonly property bool ccOpen: panel === "cc"
     readonly property bool clockOpen: panel === "clock"
+    readonly property bool homePodOpen: panel === "homepod"
     readonly property var statusMenus: ["wifi", "bluetooth", "sound", "playing", "focus", "battery"]
     readonly property bool statusOpen: statusMenus.indexOf(panel) >= 0
     // Left edge of the status icon whose menu is open; the menu hangs from it.
@@ -303,6 +304,16 @@ Item {
                     open: mac.panel === "sound"
                     onTapped: mac.toggleAt("sound", soundItem)
                 }
+                // Shows once a HomePod has been found. The label is the timer
+                // that ends next.
+                StatusItem {
+                    visible: HomePod.known || Timers.timers.length > 0 || Timers.ringing.length > 0
+                    iconName: "speaker"
+                    label: Timers.ringing.length > 0 ? "Time is up"
+                        : Timers.next ? Timers.clock(Timers.leftOf(Timers.next)) : ""
+                    open: mac.homePodOpen
+                    onTapped: mac.toggle("homepod")
+                }
                 StatusItem {
                     id: batteryItem
                     visible: mac.hasBattery
@@ -392,6 +403,7 @@ Item {
                 anchors.rightMargin: 10
                 screen: mac.screen
                 show: mac.ccShow
+                onDismiss: mac.panel = ""
                 opacity: mac.ccShow
                 scale: 0.94 + 0.06 * mac.ccShow
                 transformOrigin: Item.TopRight
@@ -423,6 +435,13 @@ Item {
     WorldClockPanel {
         screen: mac.screen
         open: mac.clockOpen
+        topOffset: bar.implicitHeight + 8
+        onCloseRequested: mac.panel = ""
+    }
+
+    HomePodPanel {
+        screen: mac.screen
+        open: mac.homePodOpen
         topOffset: bar.implicitHeight + 8
         onCloseRequested: mac.panel = ""
     }
