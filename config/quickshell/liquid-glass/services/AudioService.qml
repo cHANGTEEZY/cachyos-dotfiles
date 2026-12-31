@@ -30,6 +30,10 @@ Singleton {
         return nodes.filter(n => root._is(n, PwNodeType.AudioSink)
                               && !root._is(n, PwNodeType.Stream))
     }
+    // The same outputs split for the Sound menu: speakers on the network, which
+    // pw-airplay provides, and everything attached to this machine.
+    readonly property var airPlaySinks: root.sinks.filter(n => root.isAirPlay(n))
+    readonly property var localSinks: root.sinks.filter(n => !root.isAirPlay(n))
     readonly property var sources: {
         const nodes = Pipewire.nodes ? Pipewire.nodes.values : []
         return nodes.filter(n => root._is(n, PwNodeType.AudioSource)
@@ -51,8 +55,7 @@ Singleton {
         objects: [...root.sinks, ...root.sources, ...root.streams]
     }
 
-    readonly property real volume: root.defaultSink && root.defaultSink.audio
-        ? root.defaultSink.audio.volume : 0
+    readonly property real volume: root.volumeOf(root.defaultSink)
     readonly property bool muted: root.defaultSink && root.defaultSink.audio
         ? root.defaultSink.audio.muted : false
 
@@ -76,7 +79,7 @@ Singleton {
     // follows the freedesktop naming spec when the device provides it; the
     // bus/form-factor properties are the fallback for the ones that don't.
     function iconFor(node) {
-        if (!node) return "speaker"
+        if (!node || root.isAirPlay(node)) return "speaker"
         const p = node.properties || ({})
         const hint = ((p["device.icon-name"] || "") + " " + (p["device.form-factor"] || "")
                       + " " + (p["node.name"] || "")).toLowerCase()
@@ -94,22 +97,73 @@ Singleton {
             || (p["node.name"] || "").toLowerCase().indexOf("bluez") >= 0
     }
 
+    // By name, because properties are empty until the node is bound.
+    function isAirPlay(node) {
+        return !!node && (node.name || "").indexOf("airplay2_sink.") === 0
+    }
+
     // Make `node` the default output. `preferredDefaultAudioSink` is the
     // sticky form — it survives the device disappearing and reappearing,
     // which is exactly what Bluetooth does on every reconnect.
     function setDefaultSink(node) {
-        if (node) Pipewire.preferredDefaultAudioSink = node
+        if (!node) return
+        if (root.isAirPlay(node) && root.defaultSink && !root.isAirPlay(root.defaultSink))
+            root.localBefore = root.defaultSink.name
+        Pipewire.preferredDefaultAudioSink = node
     }
+    // Name of the output in use before an AirPlay speaker, to go back to.
+    // HomePod saves it.
+    property string localBefore: ""
     function setDefaultSource(node) {
         if (node) Pipewire.preferredDefaultAudioSource = node
     }
 
     function setVolume(node, value) {
-        if (node && node.audio) node.audio.volume = Math.max(0, value)
+        if (!node || !node.audio) return
+        const level = Math.max(0, value)
+        if (!root.isAirPlay(node)) {
+            node.audio.volume = level
+            return
+        }
+        if (root._askedNode !== node) root._sendAsked()
+        root._askedNode = node
+        root._asked = level
+        root._unsent = true
+        settle.restart()
+        if (!pace.running) {
+            root._sendAsked()
+            pace.start()
+        }
     }
     function volumeOf(node) {
-        return node && node.audio ? node.audio.volume : 0
+        if (!node || !node.audio) return 0
+        return node === root._askedNode ? root._asked : node.audio.volume
     }
+
+    // Every step sent to an AirPlay speaker is a request over the network, and
+    // they are handled one at a time. A fast drag would queue dozens, and the
+    // sink would report each old level long after the slider had moved on. So
+    // only the newest level is sent, a few times a second, and the level asked
+    // for is the one shown until the speaker has caught up.
+    property var _askedNode: null
+    property real _asked: 0
+    property bool _unsent: false
+
+    function _sendAsked() {
+        if (root._unsent && root._askedNode && root._askedNode.audio)
+            root._askedNode.audio.volume = root._asked
+        root._unsent = false
+    }
+    Timer {
+        id: pace
+        interval: 120
+        onTriggered: {
+            if (!root._unsent) return
+            root._sendAsked()
+            pace.restart()
+        }
+    }
+    Timer { id: settle; interval: 700; onTriggered: root._askedNode = null }
     function toggleMute(node) {
         if (node && node.audio) node.audio.muted = !node.audio.muted
     }

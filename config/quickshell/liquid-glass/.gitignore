@@ -8,4 +8,6 @@ notifications.json
 world-clock.json
 dock.json
 stagemanager.json
+homepod.json
+timers.json
 __pycache__/

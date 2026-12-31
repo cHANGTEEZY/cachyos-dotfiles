@@ -604,6 +604,7 @@ Singleton {
         brightness_high:     "",
         brightness_low:      "",
         dark_mode:           "",
+        contrast:            "\ueb37",
         light_mode:          "",
         dnd:                 "",
 
@@ -619,6 +620,8 @@ Singleton {
         skip_prev:           "",
         shuffle:             "",
         repeat:              "",
+        repeat_one:          "\ue041",
+        timer:               "\ue425",
         music_note:          "",
         album:               "",
 
@@ -733,6 +736,7 @@ Singleton {
         brightness_high: "\ue17b",
         brightness_low: "\ue298",
         dark_mode: "\ue121",
+        contrast: "\ue0a1",
         light_mode: "\ue17b",
         dnd: "\ue083",
         notifications: "\ue05d",
@@ -744,6 +748,8 @@ Singleton {
         skip_prev: "\ue162",
         shuffle: "\ue161",
         repeat: "\ue149",
+        repeat_one: "\ue1fc",
+        timer: "\ue1df",
         music_note: "\ue125",
         album: "\ue498",
         expand_more: "\ue071",
