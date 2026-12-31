@@ -103,7 +103,11 @@ FloatingWindow {
                     edgeRest: 0.32
                     accent: Material3.on.surface
                     anchors.verticalCenter: parent.verticalCenter
-                    onClicked: window.detailOpen = false
+                    onClicked: {
+                        if (window._displayConfirmOpen)
+                            window._activePane.activeItem.revertMonitor()
+                        window.detailOpen = false
+                    }
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
@@ -141,6 +145,7 @@ FloatingWindow {
             }
 
             ContentPane {
+                id: sidePane
                 width: parent.width - navDrawer.width
                 height: parent.height
                 currentId: window.currentId
@@ -171,6 +176,7 @@ FloatingWindow {
             // The open section, in place of the home: it slides in from the
             // right, with the back button in the header above.
             ContentPane {
+                id: detailPane
                 width: parent.width
                 height: parent.height
                 currentId: window.currentId
@@ -183,16 +189,43 @@ FloatingWindow {
         }
     }
 
+    readonly property var _activePane: window.editorial ? detailPane : sidePane
+    readonly property bool _displayConfirmOpen: !!(_activePane.activeItem && _activePane.activeItem.confirmOpen)
+
+    Shortcut {
+        enabled: window._displayConfirmOpen
+        sequences: ["Return", "Enter"]
+        onActivated: window._activePane.activeItem.keepAndApply()
+    }
+
+    onDetailOpenChanged: {
+        // The detail pane stays loaded while the home page is visible.
+        if (detailOpen && currentId === "display" && detailPane.activeItem)
+            detailPane.activeItem.refreshMonitors()
+        if (!detailOpen && detailPane.activeItem && detailPane.activeItem.revertAllPendingDetached)
+            detailPane.activeItem.revertAllPendingDetached()
+    }
+
     // Closing the window ends this process. Otherwise it would keep running
     // invisibly, pile up with every Super+I, and reopen its window whenever
     // the config files change (hot reload).
     // (Qt.quit() has no receiver in Quickshell, so the process ends itself.)
-    onClosed: Quickshell.execDetached(["kill", String(Quickshell.processId)])
+    onClosed: {
+        if (_activePane.activeItem && _activePane.activeItem.revertAllPendingDetached)
+            _activePane.activeItem.revertAllPendingDetached()
+        Quickshell.execDetached(["kill", String(Quickshell.processId)])
+    }
 
-    // Esc steps back from a section to the home grid.
+    // Esc reverts a pending display confirmation first, otherwise steps back
+    // from an editorial section to the home grid.
     Shortcut {
-        enabled: window.editorial && window.detailOpen
+        enabled: window._displayConfirmOpen || (window.editorial && window.detailOpen)
         sequence: "Escape"
-        onActivated: window.detailOpen = false
+        onActivated: {
+            if (window._displayConfirmOpen)
+                window._activePane.activeItem.revertMonitor()
+            else
+                window.detailOpen = false
+        }
     }
 }
