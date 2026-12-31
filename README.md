@@ -89,7 +89,7 @@ cd ~/cachyos-dotfiles
 
 ### 2. Match the configuration to your machine
 
-- **Display** — Edit `MONITOR1`, `mode`, `position` and `scale` in [hyprland.lua](config/hypr/hyprland.lua). The included profile uses `DP-1` at `2560x1440@170`. In an existing Hyprland session, `hyprctl monitors` lists your outputs. A layout applied from **Control Center → Display** is saved to `config/hypr/modules/monitors.lua` and takes priority; delete that file to go back.
+- **Display** — Edit `MONITOR1`, `mode`, `position` and `scale` in [hyprland.lua](config/hypr/hyprland.lua). The included profile uses `DP-1` at `2560x1440@170`. In an existing Hyprland session, `hyprctl monitors` lists your outputs. A layout applied from **Control Center → Display** is saved to `config/hypr/modules/monitors.lua` and takes priority; delete that file to go back. When previewing a rotation, confirm within 15 seconds or the previous orientation returns.
 - **Browser** — The default package list includes Zen. **Super + W** looks for Brave. Install Brave separately or change the browser binding in [keybinds.lua](config/hypr/keybinds.lua).
 - **Git identity** — Replace the name and email in `home/.gitconfig` with your own, or move that file out of `home/` to keep your existing Git configuration.
 
@@ -184,7 +184,18 @@ The media keys control playback, volume, microphone mute and brightness.
 
 ## Customize
 
-Press **Super + Shift + T** to open the theme switcher. Arrow keys and **Enter** pick a theme; **L**, **D** and **A** switch between light, dark and automatic (light from 7:00 to 19:00).
+Press **Super + Shift + T** to open the theme picker. The active theme opens in the center. The check mark identifies the applied theme while you browse.
+
+| Action | Controls |
+| --- | --- |
+| Browse themes | Scroll, drag, use **←** and **→**, or press **J** for next and **K** for previous |
+| Jump forward or back a page | **D** / **U** or **Page Down** / **Page Up** |
+| Apply the highlighted theme and its wallpaper | Click a card or press **Enter** or **Space** |
+| Switch to light, dark or automatic mode | **L**, **Shift + D** or **A**. Auto uses light mode from 07:00 to 19:00. |
+| Choose an accent | Click a swatch below the strip. This applies the highlighted theme and turns off dynamic color. |
+| Close the picker | **Esc** or click the backdrop |
+
+Mode and accent changes take effect immediately and stay in place when you close the picker.
 
 A theme sets the glass, its corner shape, the wallpaper and window borders, and recolors Alacritty, kitty, btop, cava, rofi, dunst, GTK and Qt apps, Zed ("Liquid Glass" theme) and Neovim. Light and dark also reach browsers and other apps that follow the desktop setting. Terminals and editors change while open; GTK apps pick up new colors when they start. **Material You** takes its accent from the wallpaper.
 
@@ -211,4 +222,4 @@ The Appearance card previews the active theme and a shortcut to another preset. 
 
 ---
 
-Built on [43PR's Hyprland configuration](https://github.com/43PR/dotfiles). Explore the [Liquid Glass 1.5.0 release notes](docs/v1.5.0.md) or [report an issue](https://github.com/cHANGTEEZY/cachyos-dotfiles/issues).
+Built on [43PR's Hyprland configuration](https://github.com/43PR/dotfiles). Read the [latest release notes](https://github.com/cHANGTEEZY/cachyos-dotfiles/releases/latest) or [report an issue](https://github.com/cHANGTEEZY/cachyos-dotfiles/issues).

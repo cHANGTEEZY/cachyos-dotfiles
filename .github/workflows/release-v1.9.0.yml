@@ -1,0 +1,26 @@
+name: Publish Liquid Glass v1.9.0
+on:
+  push:
+    branches: [main]
+    paths: [docs/v1.9.0.md]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'cHANGTEEZY/cachyos-dotfiles'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the merged revision once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/docs/v1.9.0.md?ref=$GITHUB_SHA" \
+            -H 'Accept: application/vnd.github.raw+json' > notes.md
+          test -s notes.md
+          gh api "repos/$GITHUB_REPOSITORY/releases" -X POST \
+            -f tag_name=v1.9.0 -f target_commitish="$GITHUB_SHA" \
+            -f name='Liquid Glass v1.9.0 — Theme picker and display improvements' \
+            -F body=@notes.md -f make_latest=true --jq .html_url
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v1.9.0
