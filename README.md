@@ -89,7 +89,7 @@ cd ~/cachyos-dotfiles
 
 ### 2. Match the configuration to your machine
 
-- **Display** — Edit `MONITOR1`, `mode`, `position` and `scale` in [hyprland.lua](config/hypr/hyprland.lua). The included profile uses `DP-1` at `2560x1440@170`. In an existing Hyprland session, `hyprctl monitors` lists your outputs.
+- **Display** — Edit `MONITOR1`, `mode`, `position` and `scale` in [hyprland.lua](config/hypr/hyprland.lua). The included profile uses `DP-1` at `2560x1440@170`. In an existing Hyprland session, `hyprctl monitors` lists your outputs. A layout applied from **Control Center → Display** is saved to `config/hypr/modules/monitors.lua` and takes priority; delete that file to go back.
 - **Browser** — The default package list includes Zen. **Super + W** looks for Brave. Install Brave separately or change the browser binding in [keybinds.lua](config/hypr/keybinds.lua).
 - **Git identity** — Replace the name and email in `home/.gitconfig` with your own, or move that file out of `home/` to keep your existing Git configuration.
 

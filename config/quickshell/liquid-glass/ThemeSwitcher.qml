@@ -19,7 +19,8 @@ PanelWindow {
     property int selectedIndex: 0
     // { id, info } per file in themes/presets, sorted by name.
     property var themes: []
-    readonly property int columns: 2
+    readonly property int columns: 3
+    readonly property int tileHeight: 170
     readonly property var modes: [
         { id: "light", label: "Light", icon: "light_mode" },
         { id: "dark", label: "Dark", icon: "dark_mode" },
@@ -40,6 +41,7 @@ PanelWindow {
         if (target) root.screen = target
         root.opened = true
         root.selectCurrent()
+        root.reveal()
         card.forceActiveFocus()
     }
     function close() { root.opened = false }
@@ -67,6 +69,15 @@ PanelWindow {
         root.themes = next
         root.selectCurrent()
     }
+
+    // Scrolls the gallery just far enough to show the selected card.
+    function reveal() {
+        const top = Math.floor(root.selectedIndex / root.columns) * (root.tileHeight + grid.spacing)
+        const bottom = top + root.tileHeight
+        if (top < gallery.contentY) gallery.contentY = top
+        else if (bottom > gallery.contentY + gallery.height) gallery.contentY = bottom - gallery.height
+    }
+    onSelectedIndexChanged: reveal()
 
     property real show: opened ? 1 : 0
     Behavior on show {
@@ -123,7 +134,7 @@ PanelWindow {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(root.width - 80, 900)
+        width: Math.min(root.width - 80, 1080)
         height: content.implicitHeight + 40
         radius: Material3.glassRadius(22)
         color: Material3.glassTint
@@ -219,94 +230,106 @@ PanelWindow {
                 }
             }
 
-            Grid {
-                id: grid
+            // As tall as its themes until they no longer fit the screen, then it scrolls.
+            Flickable {
+                id: gallery
                 width: parent.width
-                columns: root.columns
-                spacing: 14
+                height: Math.min(grid.implicitHeight, Math.max(root.tileHeight, root.height - 260))
+                contentHeight: grid.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height
+                clip: true
+                onHeightChanged: root.reveal()
 
-                Repeater {
-                    model: root.themes
-                    delegate: Item {
-                        id: tile
-                        required property var modelData
-                        required property int index
-                        readonly property var info: modelData.info
-                        readonly property var scheme: (Material3.darkMode ? info.dark : info.light) || info.dark
-                        readonly property bool active: index === root.selectedIndex
-                        readonly property bool current: modelData.id === Material3.presetId
-                        width: (grid.width - grid.spacing) / root.columns
-                        height: 200
+                Grid {
+                    id: grid
+                    width: parent.width
+                    columns: root.columns
+                    spacing: 14
 
-                        ClippingRectangle {
-                            anchors.fill: parent
-                            // The card has the corners its theme will give the glass.
-                            radius: Math.round(16 * (tile.info.glassRadius || 1))
-                            color: tile.scheme.surface
+                    Repeater {
+                        model: root.themes
+                        delegate: Item {
+                            id: tile
+                            required property var modelData
+                            required property int index
+                            readonly property var info: modelData.info
+                            readonly property var scheme: (Material3.darkMode ? info.dark : info.light) || info.dark
+                            readonly property bool active: index === root.selectedIndex
+                            readonly property bool current: modelData.id === Material3.presetId
+                            width: Math.floor((grid.width - (root.columns - 1) * grid.spacing) / root.columns)
+                            height: root.tileHeight
 
-                            Image {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.bottom: strip.top
-                                source: "file://" + Material3.wallpaperOf(tile.info, Material3.darkMode)
-                                sourceSize.width: 900
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                smooth: true
-                            }
-                            Rectangle {
-                                id: strip
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                height: 46
-                                color: tile.scheme.surfaceContainer
+                            ClippingRectangle {
+                                anchors.fill: parent
+                                // The card has the corners its theme will give the glass.
+                                radius: Math.round(16 * (tile.info.glassRadius || 1))
+                                color: tile.scheme.surface
 
-                                Text {
+                                Image {
                                     anchors.left: parent.left
-                                    anchors.leftMargin: 14
-                                    anchors.right: dots.left
-                                    anchors.rightMargin: 8
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: (tile.info.name || tile.modelData.id) + (tile.current ? "  ✓" : "")
-                                    color: tile.scheme.on.surface
-                                    elide: Text.ElideRight
-                                    font.family: Material3.fontFamily
-                                    font.pixelSize: 13
-                                    font.weight: Font.Medium
-                                }
-                                Row {
-                                    id: dots
                                     anchors.right: parent.right
-                                    anchors.rightMargin: 14
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 5
-                                    Repeater {
-                                        model: ["primary", "secondary", "tertiary", "success", "error"]
-                                        delegate: Rectangle {
-                                            required property string modelData
-                                            width: 12
-                                            height: 12
-                                            radius: 6
-                                            color: tile.scheme[modelData]
+                                    anchors.top: parent.top
+                                    anchors.bottom: strip.top
+                                    source: "file://" + Material3.wallpaperOf(tile.info, Material3.darkMode)
+                                    sourceSize.width: 900
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    smooth: true
+                                }
+                                Rectangle {
+                                    id: strip
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: 46
+                                    color: tile.scheme.surfaceContainer
+
+                                    Text {
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 14
+                                        anchors.right: dots.left
+                                        anchors.rightMargin: 8
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: (tile.info.name || tile.modelData.id) + (tile.current ? "  ✓" : "")
+                                        color: tile.scheme.on.surface
+                                        elide: Text.ElideRight
+                                        font.family: Material3.fontFamily
+                                        font.pixelSize: 13
+                                        font.weight: Font.Medium
+                                    }
+                                    Row {
+                                        id: dots
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 14
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 5
+                                        Repeater {
+                                            model: ["primary", "secondary", "tertiary", "success", "error"]
+                                            delegate: Rectangle {
+                                                required property string modelData
+                                                width: 12
+                                                height: 12
+                                                radius: 6
+                                                color: tile.scheme[modelData]
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Math.round(16 * (tile.info.glassRadius || 1))
-                            color: "transparent"
-                            border.width: tile.active ? 3 : 1
-                            border.color: tile.active ? Material3.primary : Material3.glassBorder
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: {
-                                root.selectedIndex = tile.index
-                                root.applySelected()
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Math.round(16 * (tile.info.glassRadius || 1))
+                                color: "transparent"
+                                border.width: tile.active ? 3 : 1
+                                border.color: tile.active ? Material3.primary : Material3.glassBorder
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.selectedIndex = tile.index
+                                    root.applySelected()
+                                }
                             }
                         }
                     }
