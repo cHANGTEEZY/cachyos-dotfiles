@@ -10,7 +10,8 @@ Takes one argument: a JSON array of monitor descriptions, e.g.
 Each entry is pushed live with `hyprctl keyword monitor`, then written back
 into the matching `hl.monitor({ ... })` block in monitors.lua so the layout
 survives a reload. Monitors with no block yet (e.g. a display that Hyprland
-picked up automatically) get one appended.
+picked up automatically) get one appended. The file is created on the first
+save; hyprland.lua loads it after its own monitor block.
 """
 
 import json
@@ -20,6 +21,8 @@ import subprocess
 import sys
 
 MONITORS_LUA = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "hypr/modules/monitors.lua")
+
+HEADER = "-- Saved by the Control Center's Display page. Delete this file to go back to hyprland.lua.\n"
 
 # Matches a whole `hl.monitor({ ... })` call, body captured.
 BLOCK_RE = re.compile(r"hl\.monitor\(\{(.*?)\n\}\)", re.DOTALL)
@@ -100,6 +103,8 @@ def main():
     try:
         with open(MONITORS_LUA) as f:
             text = f.read()
+    except FileNotFoundError:
+        text = HEADER
     except OSError as e:
         sys.exit("could not read %s: %s" % (MONITORS_LUA, e))
 

@@ -28,6 +28,10 @@ hl.monitor({
     scale     = "1",
 })
 
+-- A layout saved from the Control Center's Display page replaces the one above.
+-- Delete modules/monitors.lua to go back to these values.
+pcall(require, "modules.monitors")
+
 ---- ENVIRONMENT ----
 
 -- Qt apps (Dolphin) take their palette from qt6ct, which the shell's themes write.

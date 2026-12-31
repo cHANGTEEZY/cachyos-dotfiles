@@ -11,3 +11,6 @@ config/gtk-4.0/theme.css
 config/rofi/theme.rasi
 config/dunst/dunstrc.d/50-theme.conf
 config/qt6ct/colors/liquid-glass.conf
+
+# This machine's display layout, saved by liquid-glass/scripts/apply-monitor-layout.py
+config/hypr/modules/monitors.lua
